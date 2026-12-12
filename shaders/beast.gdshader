@@ -171,6 +171,21 @@ void fragment(){
             RIM=.063;
             BACKLIGHT=ALBEDO*.132;
         }
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+        // WebGL's LDR backlight otherwise clips the whole coat to white.
+        // Cool body shadows leave room for a thin warm edge in sunlight.
+        if(!deer&&!foreleg&&!muzzle){
+            float edge=smoothstep(.18,.83,rim+.13*layer);
+            ALBEDO*=mix(vec3(.61,.71,.96),vec3(1.),edge);
+            BACKLIGHT*=mix(vec3(.19,.24,.41),vec3(.98,.87,.68),edge);
+            RIM=.082;
+            EMISSION+=vec3(.025,.042,.08)*layer+edge*vec3(.24,.161,.084);
+        }
+        if(muzzle||foreleg){
+            ALBEDO*=vec3(.79,.87,1.);
+            EMISSION+=ALBEDO*vec3(.081,.139,.213);
+        }
+#endif
         if(!deer&&!foreleg&&!muzzle){
             vec3 socket=vec3((abs(local.x)-.084)/.048,(local.y-1.045)/.031,(local.z+.864)/.047);
             EMISSION+=vec3(.581,.046,.003)*luminous*exp(-dot(socket,socket)*1.73);

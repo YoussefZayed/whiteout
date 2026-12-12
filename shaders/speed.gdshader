@@ -16,6 +16,9 @@ uniform float twilight;
 uniform float stage_night;
 uniform float heat;
 uniform bool ultra=true;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#include "res://shaders/web_lens.gdshaderinc"
+#endif
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
 float rnd(vec2 x){return fract(52.982*fract(dot(x,vec2(.06711056,.00583715))));}
 float sky_at(vec2 uv) {
@@ -37,12 +40,16 @@ void fragment(){
  float edge=dot(p,p)*2.25;
  float radius=length(s*aspect);
  vec3 col=textureLod(screen,uv,0.).rgb;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ col=glass(uv,1./VIEWPORT_SIZE,z,pos,PROJECTION_MATRIX,INV_PROJECTION_MATRIX,col,j,rnd(FRAGCOORD.xy));
+#else
  // Small wavelength separation increases with lens radius.
  if(ultra){
   vec2 fringing=p*edge*(.00137+.0025*rush+.00041*velocity);
   col.r=textureLod(screen,uv+fringing,0.).r;
   col.b=textureLod(screen,uv-fringing,0.).b;
  }
+#endif
  // The muzzle sits well inside the minimum focus distance. Gather
  // overlapping circles of confusion to soften its silhouette against snow.
  if(uv.y>.689 && abs(p.x)<.357){
@@ -116,8 +123,19 @@ void fragment(){
  col=mix(col,vec3(.74,.829,1.)*(1.-.56*stage_night),smoothstep(.3,1.48,danger)*(.26+.94*edge));
  col+=vec3(1.,.96,.87)*(.0031+.023*sqrt(max(0.,luma)))*(j-.5);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
- // The compatibility framebuffer lacks the linear HDR tonemap pass.
- col=pow(max(col,vec3(0.)),vec3(.71,.705,.69))*1.03;
+ // The compatibility renderer has already clipped the HDR shoulder.
+ // Lift the toe and add the low-frequency scatter lost in that conversion.
+ vec3 glint=sunlight*max(.0,light)*exp(-radius*3.06);
+ col+=glint*(.077+.074*(1.-smoothstep(.0,.61,edge)));
+ float shadow=1.-smoothstep(.038,.36,luma);
+ col+=vec3(.006,.011,.024)*shadow*(1.-stage_night*.53);
+ float silver=smoothstep(.28,.66,luma);
+ col*=mix(vec3(.963,.974,1.031),vec3(1.,.963,.919),silver);
+ col+=vec3(.052,.054,.066)*smoothstep(.2,.68,fog);
+ col=max(col,vec3(.0));
+ col=mix(col,vec3(dot(col,vec3(.29,.63,.08))),.087);
+ col=pow(col,vec3(.561,.565,.547))*vec3(.994,.991,1.012);
+ col-=.138*max(vec3(.0),col-.73);
 #endif
  ALBEDO=max(col,vec3(0.));
 }

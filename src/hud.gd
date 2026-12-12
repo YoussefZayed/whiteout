@@ -10,6 +10,9 @@ const RED=Color("ff837b")
 const DEEP=Color("091528")
 const INK=Color("061225d0")
 const HAIR=Color("d2e8ff4a")
+const District=preload("res://src/hunt/layouts.gd")
+var town
+var show_hunt=true
 var game
 var focus=0
 var buttons=[]
@@ -24,6 +27,7 @@ var styles={}
 var pad=Vector2.ZERO
 var sz=Vector2(1920,1080)
 func _ready():
+ town=preload("res://src/hunt/interface.gd").new(self)
  mouse_filter=Control.MOUSE_FILTER_IGNORE
  veil=GradientTexture2D.new()
  var g=Gradient.new()
@@ -93,13 +97,19 @@ func _draw():
  draw_set_transform(pad)
  match game.state:
   "menu":menu()
-  "levels","pause","guide","options","lost","won":panel()
-  "run":hud()
-  "ready":briefing()
+  "levels","pause","guide","options","lost","won":
+   if game.hunt and game.state in ["lost","won"]:town.results()
+   else:panel()
+  "run":
+   if game.hunt:town.hud()
+   else:hud()
+  "ready":
+   if game.hunt:town.briefing()
+   else:briefing()
   "load":
    box(left,top,sz.x,sz.y,DEEP)
    emblem(960,480,1.6)
-   face("Free run" if game.loading==5 else C.TITLES[game.loading] if game.loading>=0 else "Whiteout",960,616,54,MILK,1)
+   face(District.NAMES[game.loading-6] if game.loading>=6 else "Free run" if game.loading==5 else C.TITLES[game.loading] if game.loading>=0 else "Whiteout",960,616,54,MILK,1)
    cap("LOADING",960,684,GOLD,1)
 func shade(end):
  draw_texture_rect(veil,Rect2(left,top,end-left,sz.y),false)
@@ -112,23 +122,25 @@ func menu():
  text("WHITEOUT",x-5,376,106,MILK,0,SERIF,4)
  cap("R U N   W I T H   T H E   P A C K",x+4,428,GOLD,0,19,2)
  var completed=game.prefs.has_section_key("score","4")
- var play="New run" if game.unlocked==0 else "Run again" if completed else "Continue"
+ var play="Avalanche chase"
  var n=game.chosen if completed else game.unlocked
- button("play",play,x,492,532,74,C.ROMAN[n]+"    "+C.TITLES[n])
+ var index=game.hunt_choice
+ button("hunt"+str(index),"Pack Hunt",x,476,548,69,District.NAMES[index])
+ button("play",play,x,545,548,69,C.ROMAN[n]+"    "+C.TITLES[n])
  var clean=game.prefs.get_value("wild","clean",0)
- button("free","Free run",x,566,532,74,("%.2f km clean"%(clean*.001)) if clean else "Endless")
- button("levels","Choose trail",x,640,532,74)
- button("guide","How to play",x,714,532,74)
- button("options","Settings",x,788,532,74)
- button("quit","Quit",x,862,532,74)
+ button("free","Free run",x,614,548,69,("%.2f km clean"%(clean*.001)) if clean else "Endless")
+ button("levels","Choose level",x,683,548,69,"3 districts   /   5 trails")
+ button("guide","How to play",x,752,548,69)
+ button("options","Settings",x,821,548,69)
+ if !game.web:button("quit","Quit",x,890,548,69)
 func panel():
  var mode=game.state
  shade(1600)
  box(left,top,sz.x,sz.y,Color("06152742"))
  var x=145.
- var h={"guide":"Field guide","options":"Settings","levels":"Choose trail","pause":"Paused","won":"Trail clear","lost":"Whiteout"}[mode]
+ var h={"guide":"Field guide","options":"Settings","levels":"Choose level","pause":"Paused","won":"Trail clear","lost":"Whiteout"}[mode]
  if mode=="won" and game.stage==4:h="Winter broken"
- cap("W H I T E O U T     /     "+("THE PACK" if game.stage==-1 else "FREE RUN" if game.endless else C.TITLES[game.stage].to_upper()),x,150,GOLD)
+ cap("W H I T E O U T     /     "+("THE PACK" if game.stage==-1 else District.NAMES[game.stage].to_upper() if game.hunt else "FREE RUN" if game.endless else C.TITLES[game.stage].to_upper()),x,150,GOLD)
  face(h,x-4,254,73)
  line(x,299,x+810,299,Color(GOLD,.55))
  if mode=="guide":
@@ -143,12 +155,40 @@ func panel():
    ["F   /   Q","Hold F to slow time. Q spends a full meter on a protected sprint."],
    ["R   /   SHIFT + R","Retry from the last checkpoint or restart the trail."],
    ["C   /   H   /   ESC","Look back, cycle the HUD or pause. F11 toggles fullscreen."]]
+  if show_hunt:
+   rows=[
+    ["WASD   /   MOUSE","Run, strafe and look freely. Find every red beacon in any order."],
+    ["LMB","Break red ice and interrupt ravens. Reach the freed wolves."],
+    ["SPACE","Tap to jump or vault. Hold to climb or run along a wall."],
+    ["SHIFT   /   CTRL","Slide. Land low to roll. Shoot as you slide for double damage."],
+    ["RMB","Dash in your movement direction. Smash ice or dodge a strike."],
+    ["F   /   Q","Hold F to focus. Spend a full spirit meter with Q to howl."],
+    ["TAB   /   H","Hold Tab to see the district map. H cycles the display."],
+    ["R   /   SHIFT + R","Retry from the last rescue or restart the district."],
+    ["C   /   ESC","Check the pack behind you or pause. F11 toggles fullscreen."]]
   for j in rows.size():
    text(rows[j][0],x,351+j*47,19,GOLD,0,FONT,1)
    text(rows[j][1],x+228,351+j*47,21)
-  text("Follow tracks to a drift. Hold Space beside a gold seam to wall-run.",x,845,21,TEAL)
-  text("Leap high or slide low at forks. Leap on landing for a faster rebound.",x,880,21,TEAL)
-  button("back","Back",x,910,340)
+  if show_hunt:
+   text("Every rescue is a checkpoint. Bring the pack to the central golden gate.",x,832,22,TEAL)
+   text("The Sky Keep has one last guardian. Defeat it to open the gate.",x,872,21,MUTE)
+  else:
+   text("Follow tracks to a drift. Hold Space beside a gold seam to wall-run.",x,845,21,TEAL)
+   text("Leap high or slide low at forks. Leap on landing for a faster rebound.",x,880,21,TEAL)
+  button("back","Back",x,910,310)
+  button("flip","Avalanche controls" if show_hunt else "Pack Hunt controls",x+340,910,482)
+ elif mode=="levels" and show_hunt:
+  cap("PACK HUNT    /    OPEN DISTRICTS",x,364,GOLD)
+  for j in 3:
+   var record=game.prefs.get_value("hunt_scores",str(j),0)
+   var best=game.prefs.get_value("hunt_times",str(j),0.)
+   var detail="%s     %d pts"%[format_time(best),record] if record else (District.REGION[j] if j<=game.hunt_open else "LOCKED")
+   button("hunt"+str(j),C.ROMAN[j]+"     "+District.NAMES[j],x,410+100*j,810,100,detail,j<=game.hunt_open)
+   if record:
+    for star in 3:jewel(x+394+star*20,460+j*100,6,GOLD,star<game.prefs.get_value("hunt_stars",str(j),0))
+  text("Rescue the pack and reach the gate to open the next district.",x,787,22,MUTE)
+  button("back","Back",x,838,315,73)
+  button("flip","Avalanche trails",x+341,838,469,73,"I – V")
  elif mode=="levels":
   for j in 5:
    var record=game.prefs.get_value("score",str(j),0)
@@ -157,7 +197,8 @@ func panel():
    button("map"+str(j),C.ROMAN[j]+"     "+C.TITLES[j],x,336+90*j,810,90,detail,j<=game.unlocked)
    if record:
     for star in 3:jewel(x+427+star*20,381+j*90,6,GOLD,star<game.prefs.get_value("stars",str(j),0))
-  button("back","Back",x,838,366,73)
+  button("back","Back",x,838,315,73)
+  button("flip","Pack Hunt districts",x+341,838,469,73,"I – III")
  elif mode=="options":
   var rows=[
    ["Graphics",["Performance","Balanced","Ultra"][game.quality]],
@@ -165,17 +206,23 @@ func panel():
    ["Mouse sensitivity","%d%%"%roundi(game.sensitivity*100.)],
    ["Master volume","%d%%"%roundi(game.sound.master*100.)],
    ["Music volume","%d%%"%roundi(game.sound.music*100.)],
-   ["Trail assist","On" if game.assist else "Off"],
+   ["Assist","On" if game.assist else "Off"],
    ["Display","Windowed" if get_window().mode==Window.MODE_WINDOWED else "Fullscreen"],
    ["In-run display",["Adaptive","Clear","Full"][game.hud_mode]],
-   ["Mouse steering","Turn and aim" if game.head_steering else "Aim only"]]
+   ["Chase steering","Turn and aim" if game.head_steering else "Aim only"]]
   for j in rows.size():
    button("opt_"+str(j),rows[j][0],x,311+j*59,806,59,"<    "+rows[j][1]+"    >")
-  text("Assist slows the avalanche and helps aim. One star maximum.",x,882,20,MUTE)
+  text("Assist helps aim and softens hits. One star maximum.",x,882,20,MUTE)
   button("back","Back",x,900,316)
  elif mode=="pause":
   cap("%.2f KM    /    %s    /    %d PTS"%[game.usage_distance()*.001,format_time(game.elapsed),game.score],x,371,MUTE)
   var rows=[["resume","Resume"],["retry","Retry checkpoint"],["restart","Restart trail"],["options","Settings"],["guide","How to play"],["home","Main menu"]]
+  if game.hunt:
+   rows[2][1]="Restart hunt"
+   town.draw_map(Vector2(1331.,549.),610.,false)
+   var left_count=game.hunt.found
+   var count=game.hunt.fight.shrines.size()
+   text("%d of %d rescued     /     Three stars under %d s"%[left_count,count,District.PAR[game.stage]],x,961.,21,GOLD)
   if game.endless:
    rows.remove_at(1)
    rows[1][1]="Start fresh"
@@ -438,7 +485,8 @@ func back():
 func select(act,dir=1):
  var g=game
  g.sound.play("tick",.34)
- if act.begins_with("map"):g.prepare(int(act[-1]))
+ if act.begins_with("hunt"):g.prepare(6+int(act[-1]))
+ elif act.begins_with("map"):g.prepare(int(act[-1]))
  elif act.begins_with("opt_"):
   match int(act[-1]):
    0:
@@ -459,7 +507,11 @@ func select(act,dir=1):
    "play":g.prepare(g.chosen if g.prefs.has_section_key("score","4") else g.unlocked)
    "levels","options","guide":
     src=g.state
+    show_hunt=g.hunt!=null or g.stage==-1
     g.switch(act)
+   "flip":
+    show_hunt=!show_hunt
+    g.switch(g.state)
    "quit":g.shutdown()
    "home":g.prepare(-1)
    "back","resume":back()

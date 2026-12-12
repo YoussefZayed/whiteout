@@ -53,7 +53,7 @@ var cross=0.
 var pads
 var menu_turn=.0
 var vapor
-func _init(bank,level):
+func _init(bank,level,open_country=false):
  m=bank
  world=level
  seedbank.seed=853
@@ -63,6 +63,25 @@ func _init(bank,level):
  spray=cloud(1,SPARKS)
  snow_glints=cloud(3,860)
  storm=cloud(2,432)
+ if open_country:
+  mist=cloud(1,104)
+  for j in 104:
+   var dist=seedbank.randf_range(151.,292.)
+   var dir=Vector3.FORWARD.rotated(Vector3.UP,TAU*float(j)/104.)
+   puff(mist,j,dir*dist-Vector3.UP*seedbank.randf_range(3.,35.),seedbank.randf_range(67.,129.),.32,j*2.25)
+  mist.visible_instance_count=104
+  var marks=PlaneMesh.new()
+  marks.size=Vector2(.302,.382)
+  marks.material=m.shader("tracks")
+  var places=[]
+  var alphas=[]
+  for j in PRINTS:
+   places.append(Transform3D.IDENTITY)
+   alphas.append(Color.WHITE)
+  tracks=m.batch(world,marks,places,false,alphas)
+  tracks.custom_aabb=broad()
+  tracks.multimesh.visible_instance_count=0
+  return
  var clouds=162+(126 if world.endless else 0)
  mist=cloud(1,clouds)
  for j in 162:
@@ -144,6 +163,25 @@ func _init(bank,level):
  for band in groups:
   var batch=m.batch(herd_node,"stagfar",groups[band][0],true,groups[band][1])
   herds.append([batch,band.x*40.-160.,band.y*36.-6.])
+func weather_in_town(dt,t,body,shade,wind):
+ track_phase=phase
+ phase+=dt*minf(4.22,minf(body.v.length()*.231,2.78+body.v.length()*.031))
+ if simulated:return
+ var p=body.position()
+ var direction=body.flat().normalized()
+ for mat in weather:
+  mat.set_shader_parameter("light",shade)
+  mat.set_shader_parameter("motion",wind)
+  mat.set_shader_parameter("clock",t)
+ weather[0].set_shader_parameter("amount",.72 if world.stage==0 else 1.3)
+ if body.ground and floori(phase*2.)!=floori(track_phase*2.):
+  var side=1. if floori(phase*2.)%2==0 else -1.
+  var position=p+Vector3.UP*.067+direction.cross(Vector3.UP)*side*.19
+  prints.append([t,Transform3D(Basis(Vector3.UP,atan2(-direction.x,-direction.z)),position)])
+  mist_burst(p-direction*.59,3,.44,-direction*1.41)
+ if body.sliding:mist_burst(p-direction,1,.67,-direction*2.)
+ update_tracks(t,shade)
+ dust(dt)
 func broad():
  return AABB(Vector3(-3200,-850,-5600),Vector3(6400,1600,7000))
 func cloud(mode,count):

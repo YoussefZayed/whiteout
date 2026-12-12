@@ -8,6 +8,7 @@ var env=Environment.new()
 var sun=DirectionalLight3D.new()
 var post
 var shutter
+var last_view=Transform3D.IDENTITY
 var sky
 var clock=0.
 var test=OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()
@@ -86,13 +87,15 @@ func _ready():
   if !web and !prefs.get_value("options","fullscreen",true) and !OS.get_cmdline_args().has("--fullscreen"):
    get_window().mode=Window.MODE_WINDOWED
  unlocked=clampi(prefs.get_value("story","open",0),0,4)
+ hunt_open=clampi(prefs.get_value("hunt","open",0),0,2)
+ hunt_choice=hunt_open
  sound.master=prefs.get_value("options","sound",.71)
  sound.music=prefs.get_value("options","music",.54)
  sensitivity=prefs.get_value("options","mouse",.92)
  motion=prefs.get_value("options","motion",1.)
  hud_mode=prefs.get_value("options","display",0)
  head_steering=prefs.get_value("options","steering",true)
- quality=prefs.get_value("options","quality",2 if native_renderer else 1)
+ quality=clampi(prefs.get_value("options","quality",2),0,2)
  assist=prefs.get_value("options","assist",false)
  apply_graphics()
  ui=preload("res://src/hud.gd").new()
@@ -104,6 +107,7 @@ func _ready():
  if test.has("check"):call_deferred("check_game")
  if test.has("atlas"):call_deferred("atlas")
  if test.has("reel"):call_deferred("record_reel")
+ if test.has("hunt") or test.has("huntcheck") or test.has("huntreel"):call_deferred("probe_hunt")
  if test.has("bench") and test.size()>=4:call_deferred("benchmark")
 
 const Course=preload("res://src/course.gd")
@@ -113,6 +117,9 @@ var sound=preload("res://src/resonance.gd").new()
 var ui
 var prefs=ConfigFile.new()
 var course
+var hunt
+var hunt_open=0
+var hunt_choice=0
 var pack
 var relics
 var state="menu"
@@ -219,6 +226,7 @@ var test_counter=0
 func save_game():
  if not test.is_empty():return
  prefs.set_value("story","open",unlocked)
+ prefs.set_value("hunt","open",hunt_open)
  prefs.set_value("options","sound",sound.master)
  prefs.set_value("options","music",sound.music)
  prefs.set_value("options","mouse",sensitivity)
@@ -231,7 +239,7 @@ func save_game():
  prefs.save("user://pack.cfg")
 func apply_graphics():
  var vp=get_viewport()
- vp.scaling_3d_scale=([.68,.84,1.] if native_renderer else [.56,.76,1.])[quality]
+ vp.scaling_3d_scale=([.68,.84,1.] if native_renderer else [.67,.86,1.])[quality]
  vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if quality<2 and native_renderer else Viewport.SCALING_3D_MODE_BILINEAR
  if shutter:shutter.enabled=quality>0
  if native_renderer:env.ssao_enabled=quality>0
@@ -239,6 +247,16 @@ func apply_graphics():
  sun.shadow_enabled=native_renderer or quality>0
  sun.directional_shadow_max_distance=[56.,88.,123.][quality]
  post.set_shader_parameter("ultra",quality>0 if native_renderer else quality>1)
+func lens(exposure:float,focus:float,iris:float,charge:float):
+ if shutter:
+  shutter.values=Vector4(exposure,focus,iris,charge)
+  return
+ # Reproject this frame into the last view. A cut always has zero exposure.
+ var view=camera.global_transform
+ var relative=last_view.affine_inverse()*view
+ last_view=view
+ post.set_shader_parameter("previous_view",Projection(relative))
+ post.set_shader_parameter("lens",Vector3(exposure,maxf(.21,focus),iris))
 func switch(mode):
  state=mode
  ui.focus=0
@@ -277,6 +295,18 @@ func load_level(which):
   remove_child(course)
   course.queue_free()
  endless=which==5
+ hunt=null
+ if which>=6:
+  stage=which-6
+  tier=4
+  hunt_choice=stage
+  attempts=0
+  assisted=assist
+  hunt=preload("res://src/hunt/domain.gd").new()
+  course=hunt
+  add_child(course)
+  hunt.build(self)
+  return
  tier=4 if endless else which
  stage=0 if endless else which
  course=Course.new()
@@ -319,6 +349,9 @@ func load_level(which):
   switch("ready")
  update_view(.016,true)
 func retry():
+ if hunt:
+  hunt.begin(false)
+  return
  save_free()
  turns_done=0
  clean_meters=0.
@@ -383,6 +416,11 @@ func retry():
   switch("ready")
   update_view(0.,true)
 func restart():
+ if hunt:
+  attempts=0
+  assisted=assist
+  hunt.begin(true)
+  return
  assisted=assist
  saved=[0,0.,0,0,0.,0.,36]
  checkpoint=0
@@ -438,9 +476,15 @@ func _input(ev):
   if web and ev is InputEventMouseButton and ev.pressed and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
    Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
    return
-  if ev is InputEventMouseMotion and state=="run" and !rear:
-   aim+=ev.relative*Vector2(.00217,.00196)*sensitivity
-   aim=aim.clamp(Vector2(-1.57,-.91),Vector2(1.57,.86))
+  if ev is InputEventMouseMotion and (state=="run" or hunt) and !rear:
+   var delta_px=ev.screen_relative
+   if delta_px==Vector2.ZERO:delta_px=ev.relative
+   if hunt:
+    aim+=delta_px*.00221*sensitivity
+    aim.y=clampf(aim.y,-1.469,1.459)
+   else:
+    aim+=delta_px*Vector2(.00217,.00196)*sensitivity
+    aim=aim.clamp(Vector2(-1.57,-.91),Vector2(1.57,.86))
    idle=0.
   if ev is InputEventMouseButton:
    if ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -527,6 +571,11 @@ func _process(delta):
   if ready_delay<=0:load_level(loading)
   return
  if state=="ready" and ready_delay<=0 and (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)):activate()
+ if hunt and state=="ready" and ready_delay<=0. and (firing or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_D)):
+  var cast=firing
+  activate()
+  firing=cast
+  to_shoot=cast
  if state=="run":
   var steer=float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
   var throttle=Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
@@ -536,7 +585,8 @@ func _process(delta):
   focus_held=Input.is_key_pressed(KEY_F) or Input.is_mouse_button_pressed(MOUSE_BUTTON_XBUTTON1)
   free_look=Input.is_key_pressed(KEY_ALT)
   low=Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL)
-  run(dt,steer,throttle or test.has("scene"),brake)
+  if hunt:hunt.drive(dt,Vector2(steer,float(brake)-float(throttle)))
+  else:run(dt,steer,throttle or test.has("scene"),brake)
  elif stage<0:
   current_t+=dt
   update_view(dt)
@@ -545,7 +595,8 @@ func _process(delta):
   post.set_shader_parameter("danger",minf(2.,death_time*2.5))
  elif state=="ready":
   current_t+=dt
-  update_view(dt)
+  if hunt:hunt.preview(dt)
+  else:update_view(dt)
  sound.mix_game(self,dt)
  ui.queue_redraw()
  if test.has("scene") or test.has("photo"):capture()
@@ -1488,7 +1539,7 @@ func update_view(dt,snap=false):
   cut_view=true
   just_wrapped=false
  var expose=0. if cut_view or stage<0 or state!="run" else motion*clampf(.0114/maxf(.001,real_dt),.12,2.6)
- if shutter:shutter.values=Vector4(expose,focal_distance,aperture,charge)
+ lens(expose,focal_distance,aperture,charge)
  post.set_shader_parameter("time",clock)
  post.set_shader_parameter("light",0. if rear else shade*(1.-.97*cave_fill))
  post.set_shader_parameter("air",mist)
@@ -1545,6 +1596,11 @@ func trial():
  var probe=load("res://tools/pilot.gd").new()
  set_process(false)
  await probe.run_trial(self)
+ shutdown()
+func probe_hunt():
+ set_process(false)
+ var probe=load("res://tools/hunt.gd").new()
+ await probe.run(self)
  shutdown()
 func benchmark():
  set_process(false)

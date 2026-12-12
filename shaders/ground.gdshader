@@ -21,6 +21,10 @@ void fragment(){
  snow=mix(snow,vec3(.084,.24,.38)+local.g*.09,cold);
  ALBEDO=mix(snow,vec3(.068,.083,.12)*(.4+1.3*local.r),rock);
  float height=drift*.014+.00035*detail.g+.002*local.g+rock*local.r*.15;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ height+=.00128*detail.g+.003*local.g;
+ ALBEDO*=vec3(.87,.89,.98)*(.928+.158*detail.a);
+#endif
  vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
  vec3 a=cross(dy,NORMAL),b=cross(NORMAL,dx);
  float det=dot(dx,a);

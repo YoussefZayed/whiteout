@@ -47,6 +47,8 @@ var pull=.0
 var crush=.0
 var hard_stop=.0
 var vault_time=.0
+var vault_window=.0
+var lost_speed=.0
 var gaze=Vector2.UP
 var facing=Vector2.UP
 var travel=.0
@@ -86,6 +88,7 @@ func lift(height:float):
  ground=false
  air=0.
  jump_fuel=PUSH
+ vault_window=.64
  coyote=.0
  jump_buffer=.0
  jumps+=1
@@ -159,6 +162,8 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
  kick_left=maxf(.0,kick_left-dt)
  hard_stop=maxf(.0,hard_stop-dt)
  vault_time=maxf(.0,vault_time-dt)
+ vault_window=maxf(.0,vault_window-dt)
+ if hard_stop<=.0:lost_speed=.0
  shoulder_time=maxf(.0,shoulder_time-dt)
  rebound=maxf(.0,rebound-dt)
  crush=move_toward(crush,.0,dt*4.6)
@@ -240,6 +245,7 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
  var roof=INF
  var inside_tunnel=null
  var shoulder_next=null
+ var swept_floor=-INF
  for b in near_by:
   if !b.enabled:continue
   var q=b.local(candidate)
@@ -250,7 +256,15 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
     roof=minf(roof,b.bottom)
     if b.kind=="lintel" and ground and b.bottom<feet+TALL and crouched:inside_tunnel=b
    continue
-  if h<=maxf(y,feet)+(.0 if !ground else CLIMB)+.001:continue
+  # The surface underneath can rise faster than the body falls. Compare
+  # both ends of the step in the ramp's local frame before testing sides.
+  if b.kind=="ramp" and !ground and y<=h and b.contains(q,.103):
+   var before=b.local(start)
+   if feet+.012>=b.height(before) and b.contains(before,.19):
+    vy=minf(.0,vy)
+    swept_floor=maxf(swept_floor,h)
+    continue
+  if h<=maxf(y,feet)+(.0 if !ground else CLIMB)+.001 or h<=swept_floor+CLIMB:continue
   var collision=b.normal_and_depth(q,RAD)
   if collision.z<=.0:
    shoulder_next=b
@@ -258,7 +272,12 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
   var normal=Vector2(collision.x,collision.y)
   var incoming=-v.dot(normal)
   var rise=h-y
-  if b.kind in ["vault","rail"] and !ground and air<.58 and rise<1.15 and (vy>-.9 or down) and incoming>2.:
+  if b.kind=="shard" and (dash>.0 or boost>5.):
+   b.enabled=false
+   continue
+  # Let a slightly early jump finish with a planted vault. A late jump
+  # immediately after hitting the rail can still recover some momentum.
+  if b.kind in ["vault","rail"] and vault_window>.0 and rise<1.23 and incoming>.03 and !duck:
    # Passing paw plants on a short rail. The contact lowers the arc,
    # keeping the next dodge or slide close at hand.
    if vault_time<=.0:
@@ -268,10 +287,15 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
     jump_fuel=.0
     vault_time=.21
     vaults+=1
+    vault_window=.0
+    ground=false
     v*=1.093
+    var retain=maxf(9.7,lost_speed*.74)
+    if v.length()<retain:v-=normal*(retain-v.length())
+    lost_speed=.0
     action("vault")
    continue
-  if down and !ground and rise<=.96 and vy>-12. and !wall and incoming>1. and b.kind not in ["pillar","tree","lintel","shard"]:
+  if down and !ground and rise<=.96 and vy>-12. and !wall and incoming>.03 and b.kind not in ["pillar","tree","lintel","shard"]:
    y=h+.018
    pull=minf(.8,pull+rise)
    vy=0.
@@ -297,6 +321,8 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
    action("wall")
   elif incoming>14. and along<8. and hard_stop<=.0:
    hard_stop=.31
+   lost_speed=incoming if b.kind in ["vault","rail"] else .0
+   if b.kind=="shard":v+=normal*5.78
    dash=.0
    impacts+=1
    action("block",incoming*.036)
@@ -316,7 +342,7 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
   y=roof-height
   vy=minf(0.,vy)
   jump_fuel=0.
- var max_floor=maxf(y,feet)+(CLIMB if was_ground else .007)
+ var max_floor=maxf(swept_floor,maxf(y,feet)+(CLIMB if was_ground else .007))
  var next_floor=map.ground_at(p)
  contact=null
  for b in near_by:
