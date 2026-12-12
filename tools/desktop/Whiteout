@@ -1,0 +1,3 @@
+#!/bin/sh
+# Whiteout alpine game launcher 8bd716f5
+exec "$(dirname -- "$0")/Whiteout.x86_64" "$@"

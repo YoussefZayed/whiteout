@@ -1,0 +1,12 @@
+.godot/
+build/
+__pycache__/
+*.pyc
+*.log
+*.avi
+*.mp4
+*.zip
+*.tpz
+.env
+.env.*
+.DS_Store

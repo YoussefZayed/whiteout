@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-whiteout-launcher">
+    <comment>Whiteout game launcher</comment>
+    <magic priority="99">
+      <match type="string" value="#!/bin/sh" offset="0">
+        <match type="string" value="# Whiteout alpine game launcher 8bd716f5" offset="10"/>
+      </match>
+    </magic>
+  </mime-type>
+</mime-info>
