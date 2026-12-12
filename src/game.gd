@@ -1,10 +1,13 @@
 extends Node3D
+var web=OS.has_feature("web")
+var native_renderer=false
+var had_pointer=false
 var models
 var camera=Camera3D.new()
 var env=Environment.new()
 var sun=DirectionalLight3D.new()
 var post
-var shutter=preload("res://src/shutter.gd").new()
+var shutter
 var sky
 var clock=0.
 var test=OS.get_cmdline_user_args() if OS.is_debug_build() else PackedStringArray()
@@ -17,8 +20,10 @@ func _ready():
  camera.fov=57.
  var we=WorldEnvironment.new()
  we.environment=env
- if RenderingServer.get_rendering_device():
-  we.compositor=Compositor.new()
+ native_renderer=RenderingServer.has_method("get_rendering_device") and RenderingServer.call("get_rendering_device")!=null
+ if native_renderer:
+  shutter=load("res://src/shutter.gd").new()
+  we.compositor=ClassDB.instantiate("Compositor")
   we.compositor.compositor_effects=[shutter]
  add_child(we)
  env.background_mode=Environment.BG_SKY
@@ -37,7 +42,7 @@ func _ready():
  env.glow_intensity=.437
  env.glow_bloom=.0
  env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
- env.ssao_enabled=true
+ if native_renderer:env.ssao_enabled=true
  env.ssao_radius=.72
  env.ssao_intensity=2.4
  add_child(sun)
@@ -78,7 +83,7 @@ func _ready():
  get_tree().auto_accept_quit=false
  if test.is_empty():
   prefs.load("user://pack.cfg")
-  if !prefs.get_value("options","fullscreen",true) and !OS.get_cmdline_args().has("--fullscreen"):
+  if !web and !prefs.get_value("options","fullscreen",true) and !OS.get_cmdline_args().has("--fullscreen"):
    get_window().mode=Window.MODE_WINDOWED
  unlocked=clampi(prefs.get_value("story","open",0),0,4)
  sound.master=prefs.get_value("options","sound",.71)
@@ -87,7 +92,7 @@ func _ready():
  motion=prefs.get_value("options","motion",1.)
  hud_mode=prefs.get_value("options","display",0)
  head_steering=prefs.get_value("options","steering",true)
- quality=prefs.get_value("options","quality",2)
+ quality=prefs.get_value("options","quality",2 if native_renderer else 1)
  assist=prefs.get_value("options","assist",false)
  apply_graphics()
  ui=preload("res://src/hud.gd").new()
@@ -226,13 +231,14 @@ func save_game():
  prefs.save("user://pack.cfg")
 func apply_graphics():
  var vp=get_viewport()
- vp.scaling_3d_scale=[.68,.84,1.][quality]
- vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if quality<2 else Viewport.SCALING_3D_MODE_BILINEAR
- shutter.enabled=quality>0
- env.ssao_enabled=quality>0
- env.glow_enabled=true
+ vp.scaling_3d_scale=([.68,.84,1.] if native_renderer else [.56,.76,1.])[quality]
+ vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if quality<2 and native_renderer else Viewport.SCALING_3D_MODE_BILINEAR
+ if shutter:shutter.enabled=quality>0
+ if native_renderer:env.ssao_enabled=quality>0
+ env.glow_enabled=native_renderer or quality>1
+ sun.shadow_enabled=native_renderer or quality>0
  sun.directional_shadow_max_distance=[56.,88.,123.][quality]
- post.set_shader_parameter("ultra",quality>0)
+ post.set_shader_parameter("ultra",quality>0 if native_renderer else quality>1)
 func switch(mode):
  state=mode
  ui.focus=0
@@ -243,7 +249,9 @@ func switch(mode):
  jump_down=false
  dash_buf=0.
  ready_delay=.14
- Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if state in ["run","ready"] and test.is_empty() else Input.MOUSE_MODE_VISIBLE
+ var desired=Input.MOUSE_MODE_CAPTURED if state in ["run","ready"] and test.is_empty() else Input.MOUSE_MODE_VISIBLE
+ if desired==Input.MOUSE_MODE_VISIBLE:had_pointer=false
+ if Input.mouse_mode!=desired:Input.mouse_mode=desired
 func prepare(which):
  loading=which
  switch("load")
@@ -427,6 +435,9 @@ func _input(ev):
      if state=="ready":activate()
   elif ready_delay<=0.:ui.key(ev.keycode)
  if state in ["run","ready"]:
+  if web and ev is InputEventMouseButton and ev.pressed and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
+   Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+   return
   if ev is InputEventMouseMotion and state=="run" and !rear:
    aim+=ev.relative*Vector2(.00217,.00196)*sensitivity
    aim=aim.clamp(Vector2(-1.57,-.91),Vector2(1.57,.86))
@@ -509,6 +520,9 @@ func _process(delta):
  var dt=minf(.052,delta)
  clock+=dt
  ready_delay-=dt
+ if web and state in ["ready","run"]:
+  if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:had_pointer=true
+  elif had_pointer:pause_game()
  if state=="load":
   if ready_delay<=0:load_level(loading)
   return
@@ -1474,7 +1488,7 @@ func update_view(dt,snap=false):
   cut_view=true
   just_wrapped=false
  var expose=0. if cut_view or stage<0 or state!="run" else motion*clampf(.0114/maxf(.001,real_dt),.12,2.6)
- shutter.values=Vector4(expose,focal_distance,aperture,charge)
+ if shutter:shutter.values=Vector4(expose,focal_distance,aperture,charge)
  post.set_shader_parameter("time",clock)
  post.set_shader_parameter("light",0. if rear else shade*(1.-.97*cave_fill))
  post.set_shader_parameter("air",mist)

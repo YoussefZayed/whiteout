@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Whiteout · Run with the pack</title>
+  <meta name="theme-color" content="#071224">
+  <meta name="description" content="A first-person alpine parkour game. Race over snowbound rooftops, break the raven curse, and bring your pack home.">
+  <link rel="icon" href="index.icon.png">
+  <style>
+    *{box-sizing:border-box}
+    html,body,canvas,#veil{width:100%;height:100%;margin:0;padding:0;border:0;overflow:hidden}
+    body{background:#071224;color:#fff5e7;font:15px/1.6 system-ui,sans-serif}
+    canvas{display:block;outline:none}
+    #veil{position:fixed;inset:0;display:flex;align-items:flex-end;
+      background:linear-gradient(0deg,#061227fc,transparent 75%),url(summit.jpg) center/cover}
+    section{padding:6vh 7vw;width:min(47rem,100%)}
+    h1{font:normal clamp(2rem,6.7vw,5.6rem)/1.15 Georgia,serif;letter-spacing:.04em;margin:.08em 0}
+    b{color:#ffdb9d;font-size:clamp(.65rem,1.25vw,.87rem);letter-spacing:.25em}
+    #track{height:3px;margin-top:2rem;background:#fcffff45}
+    #fill{height:100%;width:0;background:#ffdb9d;transition:width .18s ease}
+    p{letter-spacing:.05em}
+    small{color:#dbe4f5}
+    button{background:#ffe2ad;color:#142039;border:none;padding:.9em 2em;cursor:pointer}
+    @media(prefers-reduced-motion:reduce){#fill{transition:none}}
+  </style>
+</head>
+<body>
+  <canvas id="canvas" width="1280" height="720" tabindex="0" aria-label="Whiteout game" oncontextmenu="return false">Whiteout needs a WebGL 2 browser.</canvas>
+  <div id="veil"><section>
+    <b>RUN WITH THE PACK</b><h1>WHITEOUT</h1>
+    <div id="track"><div id="fill"></div></div>
+    <p id="status" role="status">Preparing the mountains…</p>
+    <small>Keyboard and mouse required &nbsp; · &nbsp; Esc to pause</small>
+    <button id="retry" hidden onclick="location.reload()">Reload</button>
+  </section></div>
+  <noscript>Enable JavaScript to play Whiteout.</noscript>
+  <script src="index.js"></script>
+  <script>
+  (async function () {
+    const config = /* WHITEOUT_CONFIG */;
+    const files = /* WHITEOUT_PARTS */;
+    const status = document.getElementById('status');
+    const nativeFetch = window.fetch.bind(window);
+    const size = Object.values(files).flat().reduce((a, p) => a + p[1], 0);
+    const received = new Map();
+    const canvas = document.getElementById('canvas');
+    function progress(name, bytes) {
+      received.set(name, bytes);
+      const count = [...received.values()].reduce((a, b) => a+b, 0);
+      const pct = Math.floor(100 * count / size);
+      document.getElementById('fill').style.width = pct + '%';
+      status.textContent = pct === 100 ? 'Waking the pack…' :
+        'Loading ' + (count/1e6).toFixed(1) + ' of ' + (size/1e6).toFixed(1) + ' MB';
+    }
+    async function download([name, length, decoded]) {
+      const res = await nativeFetch(name);
+      if (!res.ok) throw new Error('Download failed (' + res.status + ')');
+      const reader = res.body.getReader();
+      const parts = [];
+      let n = 0;
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        n += value.byteLength;
+        progress(name, n);
+        parts.push(value);
+      }
+      if (n !== length) throw new Error('Incomplete download. Please reload.');
+      const data = new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
+      const result = new Uint8Array(await new Response(data).arrayBuffer());
+      if (result.length !== decoded) throw new Error('Incomplete game data. Please reload.');
+      return result;
+    }
+    try {
+      if (location.protocol === 'file:') throw new Error('Serve this folder over HTTP to play.');
+      const missing = Engine.getMissingFeatures({threads:false});
+      if (missing.length) throw new Error('Your browser needs ' + missing.join(', '));
+      if (!window.DecompressionStream) throw new Error('Please update your browser to play.');
+      // The engine still receives its regular file names and MIME types.
+      // Restore fetch immediately after startup. All other requests pass through.
+      window.fetch = async (file, opts) => {
+        if (typeof file !== 'string' || !Object.hasOwn(files, file)) return nativeFetch(file, opts);
+        const parts = await Promise.all(files[file].map(download));
+        return new Response(new Blob(parts), {headers:{
+          'Content-Type': file.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream',
+          'Content-Length': String(config.fileSizes[file]),
+        }});
+      };
+      const engine = new Engine(config);
+      await engine.startGame({canvas, onExit:() => location.reload()});
+      document.getElementById('veil').remove();
+      canvas.focus();
+    } catch (e) {
+      status.textContent = e.message || String(e);
+      document.getElementById('retry').hidden = false;
+      console.error(e);
+    } finally { window.fetch = nativeFetch; }
+  })();
+  </script>
+</body>
+</html>

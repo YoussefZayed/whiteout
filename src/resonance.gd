@@ -37,6 +37,7 @@ func _ready():
  AudioServer.add_bus_effect(bus,reflections)
  for key in SCORES+BEDS+VOICES:
   var player=AudioStreamPlayer.new()
+  if OS.has_feature("web"):player.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
   var stream=load("res://sound/"+key+".ogg")
   player.stream=stream
   add_child(player)

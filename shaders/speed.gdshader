@@ -24,7 +24,11 @@ float sky_at(vec2 uv) {
 void fragment(){
  vec2 uv=SCREEN_UV;
  float z=texture(depth,uv).r;
- vec4 pos=INV_PROJECTION_MATRIX*vec4(uv*2.-1.,z,1.);
+ float ndc_depth=z;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ ndc_depth=z*2.-1.;
+#endif
+ vec4 pos=INV_PROJECTION_MATRIX*vec4(uv*2.-1.,ndc_depth,1.);
  float dist=length(pos.xyz)/max(.000001,pos.w);
  float j=rnd(FRAGCOORD.xy+fract(time)*546.);
  vec2 p=uv-.5;
@@ -111,5 +115,9 @@ void fragment(){
  col+=edge*edge*(rush+heat*.102)*vec3(.112,.135,.16);
  col=mix(col,vec3(.74,.829,1.)*(1.-.56*stage_night),smoothstep(.3,1.48,danger)*(.26+.94*edge));
  col+=vec3(1.,.96,.87)*(.0031+.023*sqrt(max(0.,luma)))*(j-.5);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ // The compatibility framebuffer lacks the linear HDR tonemap pass.
+ col=pow(max(col,vec3(0.)),vec3(.71,.705,.69))*1.03;
+#endif
  ALBEDO=max(col,vec3(0.));
 }

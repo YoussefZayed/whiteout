@@ -11,6 +11,7 @@ config/icon="res://art/mark.svg"
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/mode=3
+window/size/mode.web=0
 window/size/window_width_override=1920
 window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
@@ -19,6 +20,9 @@ window/vsync/vsync_mode=0
 
 [rendering]
 renderer/rendering_method="forward_plus"
+renderer/rendering_method.web="gl_compatibility"
+lights_and_shadows/directional_shadow/size.web=2048
+anti_aliasing/quality/screen_space_aa.web=0
 lights_and_shadows/directional_shadow/size=8192
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 anti_aliasing/quality/screen_space_aa=1

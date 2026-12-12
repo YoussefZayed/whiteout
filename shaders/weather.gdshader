@@ -74,6 +74,9 @@ void fragment(){
  }
  if(val*opacity<.0025)discard;
  float depth=texture(depth_tex,SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+ depth=depth*2.-1.;
+#endif
  vec4 scene=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,depth,1.);
  float fade=smoothstep(.0,mode==2?5.2:mode==1?.482:.052,-scene.z/scene.w-plane_depth);
  ALPHA=clamp(val*opacity*fade,0.,1.);

@@ -161,7 +161,7 @@ func reel(g):
    g.clock+=dt
    var hit=g.hit
    drive(g,dt)
-   if k==0:g.shutter.values.x=.0
+   if k==0 and g.shutter:g.shutter.values.x=.0
    g.sound.mix_game(g,dt)
    g.ui.queue_redraw()
    if k%60==0:print("reel ",sc[0]," ",frame," ",roundi(g.s)," ",g.state," hp ",g.crown)
