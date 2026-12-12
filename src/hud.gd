@@ -295,8 +295,7 @@ func hud():
  var r=right-72
  var wide=g.hud_mode==2
  var clean=g.hud_mode==1
- var alpha=1.-smoothstep(.06,.63,g.flick)
- alpha*=1.-smoothstep(.33,.93,1.-g.dilation)*float(g.ridge_air)
+ var alpha=1.
  if g.rear:alpha*=.54
  var show=alpha
  if !wide:show*=1.-.81*smoothstep(.33,.82,g.fluid)
@@ -410,7 +409,7 @@ func hud():
  elif it!=null and !g.launched and !g.ridge_air:
   var dist=it.s-g.s
   var eta=dist/maxf(10.,g.speed)
-  var labels={"split":"CHOOSE A LINE","arch":"SHIFT    SLIDE","log":"SPACE    LEAP","rock":"A    /    D     CUT","gate":"CARVE","eye":"LMB    FIRE","wall":"HOLD   LMB","rift":"RMB    DASH","gap":"SPACE    LEAP","drop":"SPACE    RIDGE LEAP"}
+  var labels={"split":"CHOOSE A LINE","arch":"SHIFT    SLIDE","log":"SPACE    LEAP","rock":"A    /    D     CUT","gate":"CARVE","eye":"LMB    FIRE","wall":"HOLD   LMB","rift":"RMB    DASH","gap":"SPACE    LEAP","drop":"SPACE    LEAP     /     SHIFT    DESCEND"}
   var hint=labels[it.type]
   if it.type=="gate":hint="D    RIGHT" if it.arg>0 else "A    LEFT"
   if it.type=="gap":
@@ -440,7 +439,7 @@ func hud():
   if it.type=="arch" and g.slide>.46:return
   if it.type=="rift" and g.dash>.05:return
   if eta<lead or aim_now:
-   var when=.32 if it.type=="rift" else .364 if it.type=="gap" else .47
+   var when=.265 if it.type=="rift" else .243 if it.type in ["gap","drop"] else .298 if it.type in ["log","split"] else .47
    var now=eta<when or aim_now
    var opacity=alpha*(1.-smoothstep(lead-.28,lead,eta)) if !aim_now else alpha
    opacity*=smoothstep(.0,.106,eta)

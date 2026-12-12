@@ -434,7 +434,10 @@ func activate():
  sound.play("howl",.21,.95)
 func _notification(what):
  if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():shutdown()
- if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state in ["run","ready"] and test.is_empty():pause_game()
+ if test.is_empty() and what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_FOCUS_OUT]:
+  var background=what==NOTIFICATION_APPLICATION_FOCUS_OUT
+  if web:AudioServer.set_bus_mute(0,background)
+  if background and state in ["run","ready"]:pause_game()
 func pause_game():
  save_free()
  return_to=state
@@ -625,14 +628,11 @@ var runner
 var free_look=false
 var in_focus=false
 var focus_held=false
-var flick=0.
 var salutation=0.
 var steer_value=0.
-var lift_off=0.
 var turn_input=0.
 var head_steering=true
 var rally=false
-var dive=false
 var kick=0.
 # A rock face with a warm mineral seam can be used as a high route.
 # Attach only on a deliberate jump toward the wall. Letting go kicks out.
@@ -739,11 +739,9 @@ func reset_motion():
  in_focus=false
  free_look=false
  focus_held=false
- flick=0.
  salutation=0.
  steer_value=0.
  turn_input=0.
- lift_off=0.
  cut=0.
  apex=0
  flow=0.
@@ -754,7 +752,6 @@ func reset_motion():
  idle=6.
  real_dt=1./60.
  rally=false
- dive=false
  kick=0.
  previous_rear=false
  fov=63.
@@ -770,28 +767,14 @@ func cushion():
  sound.play("rush",.292,.79)
  toast("SOFT LANDING",.68)
 func rhythm(dt):
- in_focus=focus_held and spirit>1. and !rear and !ridge_air
+ # Only manual focus changes the clock. The lead wolf can look back
+ # without rotating or zooming the player's view.
+ in_focus=focus_held and spirit>1. and !rear
  if in_focus:spirit=maxf(0.,spirit-dt*19.)
- if ridge_air and low:dive=true
- # A short look from the pack leader. Any mouse or fire input
- # immediately hands framing back to the player.
- var hello=0.
- if stage==0 and !endless and s<90. and !rear and attempts==0 and throttle_open():
-  hello=smoothstep(44.,57.,s)*(1.-smoothstep(69.,79.,s))
- salutation=hello
- var framing=hello*motion*smoothstep(.14,.64,idle)*float(!firing and !free_look)
- if absf(steer_value)>.6:framing*=.11
- flick=lerpf(flick,framing,1.-exp(-dt*12.5))
- var hang=0.
- if ridge_air and !dive and !endless:
-  var end=.97 if lift_off>10. else .868
-  hang=smoothstep(.086,.356,flight)*(1.-smoothstep(end,end+.45,flight))
- var peak=1.-(.857 if stage==0 and attempts==0 else .72)*hang
- var requested=minf(1.-.72*framing,peak)
- if in_focus:requested=minf(requested,.32)
- dilation=lerpf(dilation,requested,1.-exp(-dt*(12. if requested<dilation else 7.6)))
-func throttle_open():
- return speed>16. and !low
+ salutation=.0
+ if stage==0 and !endless and s<90. and !rear and attempts==0 and speed>16.:
+  salutation=smoothstep(44.,57.,s)*(1.-smoothstep(69.,79.,s))
+ dilation=lerpf(dilation,.32 if in_focus else 1.,1.-exp(-dt*13.6))
 func add_flow(n):
  var old=flow
  flow=clampf(flow+n,0.,100.)
@@ -953,14 +936,14 @@ func run(dt,steer,throttle,brake):
  note_left-=real_dt
  idle+=real_dt
  kick=move_toward(kick,0.,dt*2.58)
- if idle>.32 and !free_look and !firing:
+ if head_steering and idle>.48 and !free_look and !firing and !in_focus:
   var decay=1.-exp(-real_dt*(2.65 if idle<1. else 5.65))
   aim=aim.lerp(Vector2.ZERO,decay)
  if dash_buf>0 and cooldown==0. and tier>=1:
-  dash=.39
+  dash=.306
   cooldown=1.82
   speed=61.
-  vy=maxf(1.,vy)
+  if !ground:vy=maxf(1.,vy)
   sound.play("rush",.64)
   dash_buf=0.
   lunge=1.
@@ -973,21 +956,21 @@ func run(dt,steer,throttle,brake):
  # even when a second air jump would otherwise consume the input.
  var buffer_landing=jump_buf>0 and !ground and vy< -6. and !glide and course.pit(s)==null and y-course.floor_at(x,s)<1.13
  if jump_buf>0 and !buffer_landing and wall_side==0 and (ground or (jumps<2 and tier>=2 and !ridge_air) or (abyss>0 and abyss<.13 and jumps==0)):
-  vy=13.8 if jumps==0 else 13.
+  vy=11.21 if jumps==0 else 15.29
   if jumps>0:reward(45,2)
   if ground:
    flight=0.
    # A running wall plant on either bank gives a strong inward impulse.
    if branch==0 and course.fork_amount(s)<.001 and absf(x)>5.35 and speed>19. and !launched:
     kick=signf(x)
-    vy=15.9
+    vy=13.9
     lateral=-kick*20.3
     reward(90,4)
     toast("BANK KICK",.57)
    elif last_ground>0. and impact_speed>6. and speed>21.:
     var aligned=turn_input*course.bend(s)>.002
     speed=minf(57.,speed+(5.36 if aligned else 3.82))
-    vy=14.9
+    vy=13.74
     lunge=.86
     reward(123,5)
     grip_window=.37
@@ -995,19 +978,19 @@ func run(dt,steer,throttle,brake):
     toast("REBOUND",.67)
    elif slide>.35 and pressing<.92:
     speed=minf(54.,speed+4.1)
-    vy=14.68
+    vy=13.79
     add_flow(6.)
     toast("BOUND",.54)
   # Holding jump lets the hind paws push out the full stride. A tap
   # clears a trunk and brings the pads down in time for a fast rebound.
-  spring_time=.157 if jumps==0 else .102
+  spring_time=.13 if jumps==0 else .093
   jump_pitch=.061 if jumps==0 else .046
   if ground and !course.gaps.is_empty():
    for rift in course.gaps:
     var edge=rift[0]-s
-    if edge>=.0 and edge<9.1 and speed>20.:
-     vy+=1.46
-     speed=minf(57.,speed+2.26)
+    if edge>=.0 and edge<10.4 and speed>20.:
+     vy+=1.89
+     speed=clampf(speed+3.66,39.4,57.)
      lunge=.49
      reward(130,5)
      add_flow(3.)
@@ -1068,33 +1051,40 @@ func run(dt,steer,throttle,brake):
    y=floor_y
  for drop in course.drops:
   if last<drop[0] and s>=drop[0]:
-   var timed=!ground and vy>0.
-   vy=12.4 if timed else 8.35
-   lift_off=vy
-   spring_time=0.
-   flight=0.
-   ground=false
-   jumps=1
-   dive=false
-   ridge_air=true
-   sound.play("suspend",.689,1.01)
-   reward(520 if timed else 180,18 if timed else 10)
-   if timed:toast("PERFECT TAKEOFF",1.42)
-   speed=maxf(speed,34.)
+   # Staying low follows the snow down the face. Jumping off the lip
+   # opens a fast high line with an explicit risk on the landing.
+   if !ground and jumps==1 and flight<.324 and !low:
+    vy=maxf(vy,6.9)
+    spring_time=.0
+    flight=.0
+    ridge_air=true
+    sound.play("suspend",.458,1.31)
+    reward(480,16)
+    speed=maxf(speed+3.7,39.)
+    toast("PERFECT TAKEOFF",.78)
+   elif ground:
+    speed=minf(57.,maxf(speed,32.)+(6.91 if low else 2.36))
+    if low:
+     add_flow(8.)
+     toast("FAST DESCENT",.66)
  if not ground and wall_side==0:
   if !jump_down or low or vy<=0.:spring_time=.0
   if spring_time>.0:
-   vy+=minf(spring_time,dt)*18.3
+   vy+=minf(spring_time,dt)*34.6
    spring_time=maxf(0.,spring_time-dt)
   if low and glide:vy=minf(vy,-14.68)
   flight+=dt
-  glide=tier>=3 and jump_down and !low and vy<=.0 and jumps>0 and !ridge_air
+  # Wind only supports a held glide over long open crevasses. Once
+  # across, normal gravity applies even if the key is still held.
+  glide=tier>=3 and jump_down and !low and vy<=.0 and jumps>0 and !ridge_air and hole!=null and hole[1]>28.
   if abyss>0.:abyss+=dt
-  if dash<=0.:
-   vy-=dt*(68. if low else 21. if ridge_air else 31.)
-   if glide:vy=maxf(vy,-2.55)
-   if howl>0. and hole:vy=maxf(0.,vy)
-   y+=vy*dt
+  var gravity=103. if low else 78. if ridge_air else 51.
+  if dash>.0 and !low:gravity*=.48
+  var start_vy=vy
+  vy=maxf(-71.,vy-gravity*dt)
+  if glide:vy=maxf(vy,-2.34)
+  if howl>0. and hole:vy=maxf(0.,vy)
+  y+=(start_vy+vy)*.5*dt
   if hole and y<floor_y-2.25 and !climbing_out:
    if !endless and stage>0 and !assist:
     fail("Lost in the crevasse")
@@ -1259,11 +1249,11 @@ func interact(dt,last,floor_y):
     it.gone=true
    continue
   if kind=="lift":
-   if d<=0. and it.s>=last and absf(x-it.arg)<1.6 and ground and speed>=25.:
-    ground=false
-    vy=20.4
-    speed=maxf(42.,speed)
-    jumps=1
+   # A drift offers a higher jump while a ground line stays playable.
+   if d<=0. and it.s>=last and absf(x-it.arg)<1.76 and speed>=24. and !ground and flight<.29 and jumps==1 and wall_side==0 and !low:
+    vy=22.42
+    spring_time=.0
+    speed=maxf(46.,speed)
     launched=true
     reward(190,9)
     sound.play("rush",.61,1.23)
@@ -1299,21 +1289,25 @@ func interact(dt,last,floor_y):
     sound.play("chime",.43)
    "log","arch","rock","gate","wall","rift":
     var ok=dash>0 or howl>0
-    if kind=="log":ok=ok or h>=.814 or (vy>5. and h>.26 and speed>25.)
+    # A fast airborne runner can plant on the top of a timber even
+    # when an uphill fork brings it slightly above the jump apex.
+    if kind=="log":ok=ok or h>=.814 or (!ground and speed>25. and ((h>.59 and vy>-6.7) or (vy>5. and h>.26)))
     if kind=="arch":ok=ok or slide>.5 or h>3.22 or (low and h<.27) or wall_side!=0
     if kind=="rock":ok=ok or absf(x-it.arg)>2.42 or h>2.8
     if kind=="gate":ok=ok or absf(x-it.arg)<2.47 or h>2.83
     if kind=="wall":ok=ok or h>4.
     if ok:
      var narrow=(kind=="gate" and absf(x-it.arg)>1.57) or (kind=="rock" and absf(x-it.arg)<3.43 and absf(x-it.arg)>2.42)
-     var vault=kind=="log" and h>.26 and h<1.74 and vy>.0
+     var vault=kind=="log" and !ground and h>.26 and h<1.12 and vy>-6.7
      if narrow or vault:
       sound.brush(it.arg-x,.46)
       toast("VAULT" if vault else "CLOSE CUT",.73)
       add_flow(9.)
       lunge=.479
       reward(159,5.)
-      if vault:vy=maxf(vy,11.9)
+      if vault:
+       vy=maxf(3.34,vy*.57)
+       spring_time=.0
      reward(135,8)
      if it.type=="split" and dash<=0 and howl<=0:
       var high=kind=="log"
@@ -1399,16 +1393,15 @@ func update_view(dt,snap=false):
   muzzle.visible=false
  else:
   var blend=1. if cut_view else 1.-exp(-dt*10.5)
-  var gaze=1. if cut_view else 1.-exp(-real_dt*66.)
-  look=look.lerp(aim,gaze)
+  look=aim
   stride_mix=lerpf(stride_mix,float(ground)*minf(walking,1.)*(1.-slide),blend)
   var running=stride_mix*motion*(.64 if firing else 1.)*(1.-.084*fluid)
   var stride=pack.phase*TAU
-  var bob=running*(.076*sin(stride-.61)+.021*sin(2.*stride+.15))
-  var pitch_step=running*(.0371*sin(stride)+.0093*sin(2.*stride+.89))
+  var bob=running*(.058*sin(stride-.61)+.014*sin(2.*stride+.15))
+  var pitch_step=running*(.018*sin(stride)+.0057*sin(2.*stride+.89))
   var head_sway=running*(.009*sin(stride*.5+.59)+.0039*sin(stride+.93))
   var tilt=clampf(course.bank_angle(s)*.52,-.113,.113)
-  var eye=.915-slide*.487+.121*flick-.076*absf(wall_roll)-.062*coil*motion
+  var eye=.915-slide*.487-.076*absf(wall_roll)-.062*coil*motion
   var foot=course.base_at(s,x)
   var e=course.angle_at(s)
   var flank=course.frame(s).x
@@ -1430,17 +1423,21 @@ func update_view(dt,snap=false):
   pitch=clampf(pitch,-.211,.156)
   if launched:pitch=maxf(-.17,pitch)
   if ridge_air:
-   pitch=-.069-.061*smoothstep(.34,1.03,flight)-.13*smoothstep(1.21,1.94,flight)
+   pitch=-.088-.12*smoothstep(.16,.64,flight)-.132*smoothstep(.72,1.04,flight)
    if vy< -16.:pitch+=.109*smoothstep(22.,35.,-vy)
-  elif ground:pitch+=.018+.034*course.sample(course.meadow,s)
+  elif ground:
+   pitch+=.018+.034*course.sample(course.meadow,s)
+   for drop in course.drops:
+    if s>drop[0]-12. and s<drop[0]+49.:
+     var slope=atan((course.elevation(s+11.)-course.elevation(s))/11.)
+     pitch=lerpf(pitch,clampf(slope*.74,-.73,.06),.94)
   head_pitch=lerpf(head_pitch,pitch,blend)
-  var side_look=flick*(1.444+.086*sin(s*.079))
-  var yaw=-head_turn+head_sway+side_look-look.x+.104*wall_roll
+  var yaw=-head_turn+head_sway-look.x+.104*wall_roll
   var roll=(lean*.79+wall_roll*.378+tilt*.66+.0123*running*sin(stride*.5)+.126*kick+.11*slide*(.3+turn_input*.7))*motion
   nod_rate+=(-184.*nod-17.*nod_rate)*dt
   nod+=nod_rate*dt
   jump_pitch=move_toward(jump_pitch,.0,dt*.29)
-  var rise=.018*absf(wall_roll)+head_pitch+pitch_step+motion*(nod+jump_pitch)+.028*slide-look.y+.003*flick
+  var rise=.018*absf(wall_roll)+head_pitch+pitch_step+motion*(nod+jump_pitch)+.028*slide-look.y
   var goal=Vector3(rise,yaw,roll)
   goal+=Vector3(sin(clock*97),cos(clock*89),sin(clock*64))*shake*.036*motion
   if rear:
@@ -1450,20 +1447,20 @@ func update_view(dt,snap=false):
   previous_rear=rear
   var quick=clampf(walking*.775+fluid*.31,0.,1.34)
   var wanted=61.+(quick*7.+charge*8.+4.2*lunge+slide*3.)*motion
-  wanted-=17.*flick+float(in_focus)*8.
+  wanted-=float(in_focus)*8.
   if ridge_air:
    wanted-=9.2*(1.-dilation)
-   wanted+=smoothstep(1.18,1.94,flight)*7.3*motion
+   wanted+=smoothstep(.34,.94,flight)*6.35*motion
   fov=lerpf(fov,wanted,1. if cut_view else spring)
   camera.fov=fov
-  aperture=.0145*flick+.007*absf(lean)
-  focal_distance=lerpf(6.,.99,flick)
+  aperture=.0057*absf(lean)
+  focal_distance=6.0
   # Muzzle and forefeet are independent of the horizon. A head bob
   # moves the snout through the lower edge instead of moving a 2D overlay.
   muzzle.visible=!rear
   var framing=tan(fov*PI/360.)
   var muzzle_y=framing*(-.219-.056*float(ridge_air)+.019*running*sin(stride-.68)+.013*sin(stride*2.)*running-.02*slide)-.017
-  muzzle.position=Vector3(-.011*running*sin(stride*.51)-.04*lean+.028*look.x,muzzle_y-.035*flick+.019*crush,0.)
+  muzzle.position=Vector3(-.011*running*sin(stride*.51)-.04*lean+.028*look.x,muzzle_y+.019*crush,0.)
   muzzle.rotation=Vector3(.02+pitch_step*.36,lean*.15,roll*-.32)
   lunge=move_toward(lunge,0.,dt*4.3)
   crush=move_toward(crush,0.,dt*2.1)
@@ -1472,7 +1469,7 @@ func update_view(dt,snap=false):
  # paws articulated when they come up under the eye line.
  runner.visible=stage>=0
  if stage>=0:
-  var arc=clampf(flight/(2.53 if ridge_air else .86),0.,1.)
+  var arc=clampf(flight/(1.23 if ridge_air else .53),0.,1.)
   runner.position=course.base_at(s-.602,x)
   runner.position.y=y-.33*slide
   runner.rotation=Vector3(clampf(.009*vy,-.38,.23),-course.angle_at(s)-turn_input*.113,.15*lean)

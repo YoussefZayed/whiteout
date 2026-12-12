@@ -71,7 +71,7 @@ func controller():
  g.low=false
  g.jump_buf=.15
  move(.039)
- expect(!g.ground and g.speed>38. and g.vy>11.,"slide bound")
+ expect(!g.ground and g.speed>38. and absf(g.vy+51.*g.flight-13.79)<.1,"slide bound impulse")
  state(1.)
  g.ground=false
  g.y+=.851
@@ -95,22 +95,40 @@ func controller():
  move(.14)
  expect(g.branch==1 and g.x>6. and g.kick==0.,"high trail does not bank kick")
  state(452.)
+ move(.91)
+ expect(g.ground and !g.ridge_air and g.dilation>.999,"can run down summit")
+ state(456.)
  g.jump_buf=.13
- move(1.12)
- expect(g.ridge_air and g.dilation<.37,"summit hang")
+ move(.42)
+ expect(g.ridge_air and g.dilation>.999,"manual ridge leap at full speed")
  g.low=true
- move(.68)
- expect(g.dive and g.dilation>.8,"shorten summit hang")
+ move(1.)
+ expect(g.ground and g.dilation>.999,"dive into the descent")
  g.low=false
+ state(213.,-4.9)
+ move(.62)
+ expect(g.ground and !g.launched,"run across a drift without jumping")
+ state(224.,-4.9)
+ g.jump_buf=.135
+ move(.31)
+ expect(g.launched and !g.ground,"jump into a drift")
+ state(31.)
+ move(1.25)
+ expect(g.dilation>.999 and absf(g.camera.rotation.y)<.08,"no forced camera or slow motion")
  state(1.)
  g.jump_buf=.17
  g.jump_down=false
- move(.433)
+ move(.52)
+ expect(g.ground,"a tap comes down within half a second")
+ state(1.)
+ g.jump_buf=.17
+ g.jump_down=false
+ move(.317)
  var short_y=g.y-g.course.floor_at(g.x,g.s)
  state(1.)
  g.jump_buf=.17
  g.jump_down=true
- move(.433)
+ move(.317)
  expect(g.y-g.course.floor_at(g.x,g.s)>short_y+.68,"held leap gains height")
  g.jump_down=false
  for rift in g.course.gaps:

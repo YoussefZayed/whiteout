@@ -34,7 +34,9 @@ func drive(g,dt):
  if absf(l)<.6:l=clampf(bend*136.,-4.5,4.5)
  var steer=clampf((l-g.x-g.lateral*.084)*.64-g.slip*.05,-1.,1.)
  var steps=g.endless and g.s>3820.
- var timing=.31 if steps and kind=="gap" else .38
+ if !g.endless and g.stage==0 and g.s>=224. and g.s<230. and g.ground:
+  g.jump_buf=.15
+ var timing=.166 if kind in ["gap","drop"] else .225
  if !g.launched and t<timing and kind in ["log","gap","drop"] and first!=last:
   g.jump_buf=.15
   last=first
@@ -42,11 +44,11 @@ func drive(g,dt):
   g.dash_buf=.15
   last=first
  g.low=kind=="arch" and t<.417
- g.jump_down=(g.tier>=3 and !g.ground and !g.launched and (g.course.pit(g.s+3.)!=null or g.course.pit(g.s+13.)!=null)) or (g.tier<2 and last!=null and last.type=="gap" and absf(last.s-g.s)<26.)
+ g.jump_down=(g.tier>=3 and !g.ground and !g.launched and (g.course.pit(g.s+3.)!=null or g.course.pit(g.s+13.)!=null)) or (g.tier<3 and last!=null and last.type=="gap" and absf(last.s-g.s)<26.)
  if steps and last and last.type=="gap":
-  g.jump_down=last.arg>40. and g.s<last.s+last.arg-4.
+  g.jump_down=last.arg>16. and g.s<last.s+last.arg-2.
   g.low=g.step_pending>=0 and g.y-g.course.floor_at(g.x,g.s)>1.12
- if !steps and g.tier>=2 and !g.ground and last and last.type=="gap" and g.jumps==1 and g.vy<-1.7:
+ if !steps and g.tier>=2 and !g.ground and last and last.type=="gap" and g.jumps==1 and g.vy<-2.1 and last.arg<50.:
   g.jump_buf=.15
   last=null
  if practice_wall and !g.endless and g.stage==0 and g.s>83. and g.s<166.:
