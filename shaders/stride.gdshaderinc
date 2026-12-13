@@ -15,6 +15,7 @@ instance uniform float rest=0.;
 instance uniform float glance=0.;
 instance uniform float coat=1.;
 instance uniform float spirit=0.;
+instance uniform float lift=0.;
 
 varying float dye;
 varying float luminous;
@@ -95,6 +96,15 @@ void vertex(){
             float inhale=smoothstep(.52,.8,VERTEX.y)*(1.-smoothstep(.295,.59,abs(VERTEX.z+.13)));
             p.x*=1.+rest*inhale*.036*breath;
             p.y+=inhale*rest*.011*breath;
+            if(lift>.001 && neck>.001){
+                // Keep the jaw hinged while the muzzle tips up to call.
+                float chin=lift*neck*.51;
+                p.y-=lift*jaw*.051;
+                mat2 tilt=mat2(vec2(cos(chin),-sin(chin)),vec2(sin(chin),cos(chin)));
+                vec2 nape=vec2(-.55,.9);
+                p.zy=nape+tilt*(p.zy-nape);
+                NORMAL.zy=tilt*NORMAL.zy;
+            }
             if(abs(glance)>.0001 && neck>.001){
                 vec3 head=vec3(-.704,1.014,1.);
                 vec4 h0=pose(8.,frame,blend,alt);

@@ -23,6 +23,7 @@ for stage in {0..5}; do
 done
 "$engine" --headless --script tools/footing.gd
 "$engine" --headless --script tools/pacing.gd
+"$engine" --headless --script tools/prologue_checks.gd -- prologue title
 systems=$("$engine" --headless -- huntcheck 0 "$rate" systems 2>&1)
 printf '%s\n' "$systems"
 grep -Eq '^PACK CHECKS [0-9]+ passed  0 failed' <<<"$systems"

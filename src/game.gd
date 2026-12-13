@@ -119,6 +119,8 @@ func _ready():
  ui=preload("res://src/hud.gd").new()
  ui.game=self
  add_child(ui)
+ if (test.is_empty() or test.has("title")) and !prefs.get_value("story","arrival",false):
+  arrival=Prologue.ARRIVAL
  load_level(-1)
  if test.has("scene") and test.size()>=4:load_level(int(test[1]))
  if test.has("trial"):call_deferred("trial")
@@ -131,6 +133,10 @@ func _ready():
 const Course=preload("res://src/course.gd")
 const Relics=preload("res://src/relics.gd")
 const Pack=preload("res://src/pack.gd")
+const Prologue=preload("res://src/prologue.gd")
+var arrival=.0
+var intro
+var opening_pending=false
 var sound=preload("res://src/resonance.gd").new()
 var ui
 var prefs=ConfigFile.new()
@@ -301,7 +307,7 @@ func budget_scene():
  if pack:pack.budget(grade)
 func monitor():
  var live=state in ["run","ready"]
- var visible=live or stage<0
+ var visible=live or stage<0 or state=="intro"
  var peak=frames.run_peak
  var count=frames.long_frames
  var changed=frames.tick(visible,state=="run")
@@ -348,6 +354,7 @@ func lens(exposure:float,focus:float,iris:float,charge:float):
  post.set_shader_parameter("previous_view",Projection(relative))
  post.set_shader_parameter("lens",Vector3(exposure,maxf(.21,focus),iris))
 func switch(mode):
+ if mode!="menu":finish_arrival()
  if mode=="ready":frames.start_attempt()
  if mode in ["run","ready"]:frames.last=0
  state=mode
@@ -359,12 +366,35 @@ func switch(mode):
  jump_down=false
  dash_buf=0.
  ready_delay=.14
- var desired=Input.MOUSE_MODE_CAPTURED if state in ["run","ready"] and test.is_empty() else Input.MOUSE_MODE_VISIBLE
+ var desired=Input.MOUSE_MODE_CAPTURED if state in ["run","ready","intro"] and test.is_empty() else Input.MOUSE_MODE_VISIBLE
  if desired==Input.MOUSE_MODE_VISIBLE:had_pointer=false
  if Input.mouse_mode!=desired:Input.mouse_mode=desired
-func prepare(which):
+func next_trail():
+ return chosen if prefs.has_section_key("score","4") else unlocked
+func intro_seen():
+ return prefs.get_value("story","intro",false)
+func prepare_chase(which,replay=false):
+ prepare(which,replay or !intro_seen())
+func prepare(which,film=false):
  loading=which
+ opening_pending=film
  switch("load")
+func finish_arrival():
+ if arrival<=0.:return
+ arrival=0.
+ prefs.set_value("story","arrival",true)
+ save_game()
+func finish_intro(mark_seen=true):
+ if !intro:return
+ intro.close(self)
+ intro=null
+ if mark_seen and !intro_seen():
+  prefs.set_value("story","intro",true)
+  save_game()
+ switch("ready")
+ update_view(0.,true)
+ frames.reset_window(.31)
+ ui.queue_redraw()
 func save_free():
  if !endless:return
  var record=prefs.get_value("wild","clean",0)
@@ -382,6 +412,8 @@ func choose_entry(dir):
  restart()
  ui.queue_redraw()
 func load_level(which):
+ var film=opening_pending and which>=0 and which<5
+ opening_pending=false
  save_free()
  if course:
   remove_child(course)
@@ -443,11 +475,17 @@ func load_level(which):
   switch("menu")
  else:
   if !endless:chosen=stage
-  sound.track("chase" if stage<3 or test.has("reel") else "eclipse")
-  switch("ready")
+  if film:
+   intro=Prologue.new(self)
+   switch("intro")
+  else:
+   sound.track(trail_score())
+   switch("ready")
  update_view(.016,true)
  budget_scene()
  prepare_render()
+func trail_score():
+ return "chase" if stage<3 or test.has("reel") else "eclipse"
 func retry():
  if hunt:
   hunt.begin(false)
@@ -538,6 +576,7 @@ func _notification(what):
   var background=what==NOTIFICATION_APPLICATION_FOCUS_OUT
   frames.reset_window()
   if web:AudioServer.set_bus_mute(0,background)
+  if background and state=="intro":finish_intro(false)
   if background and state in ["run","ready"]:pause_game()
 func pause_game():
  save_free()
@@ -547,7 +586,22 @@ func _input(ev):
  if not ui:return
  if frozen:return
  if warmup:return
- if ev is InputEventKey and ev.pressed and !ev.echo:
+ var click=ev is InputEventMouseButton and ev.pressed and ev.button_index==MOUSE_BUTTON_LEFT
+ var down=ev is InputEventKey and ev.pressed and !ev.echo
+ if arrival>.35 and ev is InputEventMouseMotion:return
+ if arrival>0. and (click or down):
+  var hidden=arrival>.35
+  finish_arrival()
+  update_view(0.,true)
+  ui.queue_redraw()
+  if (click and hidden) or (down and ev.keycode==KEY_ESCAPE):return
+ if state=="intro":
+  if click or (down and ev.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_W,KEY_UP]):
+   finish_intro()
+   if down and ev.keycode in [KEY_W,KEY_UP]:activate()
+   return
+  if !down or ev.keycode not in [KEY_P,KEY_V,KEY_F11]:return
+ if down:
   if ev.keycode==KEY_V:
    frames.stats=!frames.stats
    ui.queue_redraw()
@@ -694,7 +748,9 @@ func _process(delta):
   ui.queue_redraw()
   return
  if test.is_empty() or test.has("webtest"):monitor()
- var dt=minf(.052,delta)
+ # Keep the score and pictures together on low-refresh displays. The
+ # more conservative integration limit still applies to gameplay.
+ var dt=minf(.15 if state=="intro" else .052,delta)
  clock+=dt
  ready_delay-=dt
  if web and state in ["ready","run"]:
@@ -703,6 +759,15 @@ func _process(delta):
  if state=="load":
   if ready_delay<=0:load_level(loading)
   return
+ if state=="intro":
+  if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+   finish_intro()
+   activate()
+   dt=minf(dt,.052)
+  elif intro.advance(self,dt):finish_intro()
+  else:
+   current_t+=dt
+   update_view(dt)
  if state=="ready" and ready_delay<=0 and (Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)):activate()
  if hunt and state=="ready" and ready_delay<=0. and (firing or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_D)):
   var cast=firing
@@ -722,6 +787,9 @@ func _process(delta):
   else:run(dt,steer,throttle or test.has("scene"),brake)
  elif stage<0:
   current_t+=dt
+  if arrival>0.:
+   if arrival<=dt:finish_arrival()
+   else:arrival-=dt
   update_view(dt)
  elif state=="lost":
   death_time+=dt
@@ -1521,6 +1589,9 @@ func update_view(dt,snap=false):
   course.hero.set_instance_shader_parameter("spirit",.015+.219*peek)
   aperture=.0057
   muzzle.visible=false
+  if arrival>0.:
+   Prologue.arrive(self)
+   focal_distance=camera.position.distance_to(course.hero.position+Vector3(-.83,1.04,.33))
  else:
   var blend=1. if cut_view else 1.-exp(-dt*10.5)
   look=aim
@@ -1641,6 +1712,17 @@ func update_view(dt,snap=false):
   paw.scale=Vector3(.843,.813,.942)
   paw.set_instance_shader_parameter("curl",.246*angle*reach+.37*brace-.32*lower*stride)
   paw.visible=!rear
+ if state=="intro":
+  intro.frame(self,dt)
+  if !intro.at_start():
+   wood=.0
+   dawn=1.
+   muzzle.visible=false
+   runner.visible=false
+   for paw in paws:paw.visible=false
+  cut_view=cut_view or intro.cut
+  focal_distance=intro.focus
+  aperture=intro.iris
  var shade=(1.-wood*.59)*(.081+.919*dawn)
  var mist=air.lerp(Vector3(.032,.065,.158),wood*.87).lerp(Vector3(.019,.051,.137),1.-dawn)
  mist=mist.lerp(Vector3(.039,.114,.207),cave_fill*.85)
@@ -1656,6 +1738,8 @@ func update_view(dt,snap=false):
  sky.set_shader_parameter("phase",current_t)
  var light_factor=(1.87 if stage==1 else 2.11-night*1.53)
  sun.light_energy=light_factor*pow(shade,1.47)
+ if state=="intro" and !intro.at_start():
+  sun.light_energy*=[.87,.43,.67,.73][intro.shot] if night<.8 else .94
  env.ambient_light_energy=(.364-.2*night)*(1.-.51*wood)*(1.176-.176*dawn)
  env.tonemap_exposure=.733+.077*night
  var sun_p=Vector2(-10,-10)
@@ -1666,6 +1750,7 @@ func update_view(dt,snap=false):
   cut_view=true
   just_wrapped=false
  var expose=0. if cut_view or stage<0 or state!="run" else motion*clampf(.0114/maxf(.001,real_dt),.12,2.6)
+ if state=="intro" and !cut_view:expose=motion*intro.shutter
  lens(expose,focal_distance,aperture,charge)
  post.set_shader_parameter("time",clock)
  post.set_shader_parameter("light",0. if rear else shade*(1.-.97*cave_fill))
@@ -1689,7 +1774,8 @@ func update_view(dt,snap=false):
  pack.salutation=salutation
  pack.cross=lean
  pack.player_sliding=slide
- pack.tick(dt,s,current_t,speed,danger,spray_light,x,y,ridge_air,flight)
+ if state=="intro" and !intro.at_start():intro.storm(self,dt,spray_light)
+ else:pack.tick(dt,s,current_t,speed,danger,spray_light,x,y,ridge_air,flight)
  if rear and !endless:pack.slide_front(s,gap,current_t)
 func capture_path(album:String)->String:
  var root=OS.get_environment("WHITEOUT_CAPTURE_DIR")

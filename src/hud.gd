@@ -12,7 +12,7 @@ const INK=Color("061225d0")
 const HAIR=Color("d2e8ff4a")
 const District=preload("res://src/hunt/layouts.gd")
 var town
-var show_hunt=true
+var show_hunt=false
 var game
 var focus=0
 var buttons=[]
@@ -88,6 +88,7 @@ func emblem(x,y,k):
  jewel(x,y-35*k,k*5,GOLD)
 func _draw():
  buttons=[]
+ self_modulate.a=1.-smoothstep(.0,.62,game.arrival)
  sz=get_viewport_rect().size
  pad=(sz-Vector2(1920.,1080.))*.5
  left=-pad.x
@@ -111,6 +112,7 @@ func _draw():
   return
  match game.state:
   "menu":menu()
+  "intro":game.intro.overlay(self)
   "levels","pause","guide","options","lost","won":
    if game.hunt and game.state in ["lost","won"]:town.results()
    else:panel()
@@ -166,18 +168,17 @@ func menu():
  jewel(x+565,220,4,GOLD)
  text("WHITEOUT",x-5,376,106,MILK,0,SERIF,4)
  cap("R U N   W I T H   T H E   P A C K",x+4,428,GOLD,0,19,2)
- var completed=game.prefs.has_section_key("score","4")
- var play="Avalanche chase"
- var n=game.chosen if completed else game.unlocked
+ var n=game.next_trail()
  var index=game.hunt_choice
- button("hunt"+str(index),"Pack Hunt",x,476,548,69,District.NAMES[index])
- button("play",play,x,545,548,69,C.ROMAN[n]+"    "+C.TITLES[n])
+ button("play","Avalanche Chase",x,476,548,66,C.ROMAN[n]+"    "+C.TITLES[n])
+ button("hunt"+str(index),"Pack Hunt",x,542,548,66,District.NAMES[index])
  var clean=game.prefs.get_value("wild","clean",0)
- button("free","Free run",x,614,548,69,("%.2f km clean"%(clean*.001)) if clean else "Endless")
- button("levels","Choose level",x,683,548,69,"3 districts   /   5 trails")
- button("guide","How to play",x,752,548,69)
- button("options","Settings",x,821,548,69)
- if !game.web:button("quit","Quit",x,890,548,69)
+ button("free","Free run",x,608,548,66,("%.2f km clean"%(clean*.001)) if clean else "Endless")
+ button("levels","Choose level",x,674,548,66,"5 trails   /   3 districts")
+ button("guide","How to play",x,740,548,66)
+ button("options","Settings",x,806,548,66)
+ button("intro","Replay intro" if game.intro_seen() else "Watch intro",x,872,548,66,C.TITLES[n])
+ if !game.web:button("quit","Quit",x,938,548,66)
 func panel():
  var mode=game.state
  shade(1600)
@@ -532,7 +533,7 @@ func select(act,dir=1):
  var g=game
  g.sound.play("tick",.34)
  if act.begins_with("hunt"):g.prepare(6+int(act[-1]))
- elif act.begins_with("map"):g.prepare(int(act[-1]))
+ elif act.begins_with("map"):g.prepare_chase(int(act[-1]))
  elif act.begins_with("opt_"):
   match int(act[-1]):
    0:
@@ -549,10 +550,10 @@ func select(act,dir=1):
  else:
   match act:
    "free":g.prepare(5)
-   "play":g.prepare(g.chosen if g.prefs.has_section_key("score","4") else g.unlocked)
+   "play","intro":g.prepare_chase(g.next_trail(),act=="intro")
    "levels","options","guide":
     src=g.state
-    show_hunt=g.hunt!=null or g.stage==-1
+    show_hunt=g.hunt!=null
     g.switch(act)
    "flip":
     show_hunt=!show_hunt

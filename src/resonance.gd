@@ -15,7 +15,8 @@ var passing=0.
 var reflections=AudioEffectReverb.new()
 var was_focus=false
 var tempo=1.
-const SCORES=["summit","chase","eclipse","chase_flow","eclipse_flow"]
+const SCORES=["summit","chase","eclipse","chase_flow","eclipse_flow","prelude"]
+const LAYERED=["chase","eclipse"]
 const BEDS=["wind","pressure","storm","aether","ski"]
 const VOICES=["step0","step1","step2","step3","step4","step5","land","breath","pass0","pass1","boost","suspend","cry","paw","shot","break","hit","leap","rush","light","tick","chime","lost","howl","bronze"]
 func _ready():
@@ -39,7 +40,7 @@ func _ready():
  for key in SCORES+BEDS+VOICES:
   var player=AudioStreamPlayer.new()
   var stream=load("res://sound/"+key+".ogg")
-  if key in SCORES or key in BEDS:stream.loop=true
+  if key!="prelude" and (key in SCORES or key in BEDS):stream.loop=true
   if web_audio:
    # Keep long synchronized music stems streamed. Decode short cues and
    # ambient loops once so the first shot, smash, or call never has to.
@@ -62,10 +63,10 @@ func track(name):
  if muted or current==name:return
  if current!=null:
   tracks[current].stop()
-  if current!="summit":tracks[current+"_flow"].stop()
+  if current in LAYERED:tracks[current+"_flow"].stop()
  current=name
  tracks[current].play()
- if name!="summit":tracks[name+"_flow"].play()
+ if name in LAYERED:tracks[name+"_flow"].play()
 func play(key,volume=.6,pitch=1.):
  if muted or master<.001:return
  var p=effects[key]
@@ -76,6 +77,15 @@ func brush(side,intensity):
  if passing>.0:return
  play("pass0" if side<0. else "pass1",intensity,rng.randf_range(.867,1.098))
  passing=.186
+func start_prologue():
+ if muted:return
+ track("prelude")
+ play("rush",.31,.61)
+func end_prologue(next):
+ if muted:return
+ track(next)
+ for key in ["rush","howl","break","cry","hit","paw","breath","pass0","pass1","land"]:
+  effects[key].stop()
 func mix_game(g,dt):
  if muted:return
  var live=g.state=="run"
@@ -83,6 +93,10 @@ func mix_game(g,dt):
  var stream=g.fluid if live else 0.
  var scale_time=g.dilation if live else 1.
  var scene=g.pack.front_amount if live else 0.
+ if g.state=="intro":
+  var t=g.intro.time
+  scene=smoothstep(4.36,8.22,t)*(1.-smoothstep(10.82,12.,t))
+  pace=.84*smoothstep(6.53,8.58,t)*(1.-smoothstep(10.91,12.18,t))
  var danger=g.danger if live else 0.
  var crouch=g.slide if live else 0.
  var glide=float(g.glide or g.ridge_air) if live else 0.
@@ -109,7 +123,7 @@ func mix_game(g,dt):
   if g.in_focus and !was_focus:play("suspend",.24,1.44)
   was_focus=g.in_focus
  var keys=BEDS+[current]
- if current!="summit":keys.append(current+"_flow")
+ if current in LAYERED:keys.append(current+"_flow")
  var slip=1.-exp(-dt*6.3)
  var inside=g.cave_fill if live else .0
  if !web_audio:reflections.wet=lerpf(reflections.wet,.037+.302*inside+.103*falling,slip)
@@ -140,6 +154,7 @@ func mix_game(g,dt):
     gain=music*(.661-.178*layer if live else .207)*pow(scale_time,1.14)
     pitch=tempo
    "summit":gain=music*.431
+   "prelude":gain=music*.72
   var p=tracks[k]
   if absf(p.pitch_scale-pitch)>.0001:p.pitch_scale=pitch
   p.volume_db=lerpf(p.volume_db,linear_to_db(maxf(.00008,master*gain)),slip)

@@ -65,6 +65,14 @@ void fragment(){
   vec3 rim=vec3(1.,.863,.615)*(.071+1.24*g+.58*sun*thickness);
   tint=light*(blue+rim*(.19+.708*skyLight)+.063*sun);
   tint=tint/(vec3(1.)+tint*vec3(.256,.294,.39));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+  // Transparent snow is composited after the opaque scene's colour
+  // conversion. Restore the diffuse skylight in the bottom of the plume.
+  float noon=smoothstep(.07,.52,max(light.x,light.y));
+  tint=sqrt(max(tint,vec3(0.)));
+  tint+=vec3(.126,.175,.234)*noon;
+  tint=mix(tint,vec3(dot(tint,vec3(.24,.66,.1))),.26*noon);
+#endif
   val=cloud.a;
  }else{
   float a=texture(soft_tex,UV*.82+.1).a;
