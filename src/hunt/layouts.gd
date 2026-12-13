@@ -348,7 +348,9 @@ func pave(w:int,v:PackedVector3Array,n:PackedVector3Array,col:PackedColorArray,m
  # Split the finished grid so the camera can cull streets behind it.
  # Adjacent blocks copy the same border samples, including normals and
  # baked light. All blocks are resident before the first movement.
- var side=ceili((w-1)/5.)
+ # The deep channels give harbor tiles much larger vertical bounds.
+ # Elsewhere nine blocks keep the draw count low during a fast pivot.
+ var side=ceili((w-1)/(5. if world.stage==1 else 3.))
  var patterns={}
  for z in range(0,w-1,side):
   for x in range(0,w-1,side):
