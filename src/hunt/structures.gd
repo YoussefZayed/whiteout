@@ -1,4 +1,4 @@
-extends "res://src/hunt/masonry.gd"
+extends "res://src/hunt/dressing.gd"
 ## The low houses have walkable roofs. Red wood and brass follow each
 ## accessible eave, with taller tiled towers marking the district boundary.
 func house(p:Vector2,w:float,l:float,h:float,a=.0,trim=RED):
@@ -7,6 +7,7 @@ func house(p:Vector2,w:float,l:float,h:float,a=.0,trim=RED):
  var mid=vec(p)
  var floors=maxi(1,roundi(h/3.81))
  var rise=h/floors
+ roofs.append([mid,w,l,h,a,trim])
  for d in 4:
   var phi=a+d*PI*.5
   var u=along(phi)
@@ -31,6 +32,7 @@ func house(p:Vector2,w:float,l:float,h:float,a=.0,trim=RED):
     var panel_h=y1-at_y
     var pt=fp+UP*(at_y+panel_h*.5)+n*.097
     if door:
+     doors.append([fp,phi,y1,w0,trim])
      prism(pt,Vector3(w0+.34,panel_h,.16),DECK,phi,.65)
      prism(pt+UP*panel_h*.314+n*.124,Vector3(w0,panel_h*.17,.08),WINDOW,phi)
      prism(pt+n*.128,Vector3(.084,panel_h,.09),BRASS,phi)
@@ -56,7 +58,7 @@ func house(p:Vector2,w:float,l:float,h:float,a=.0,trim=RED):
   for k in 3:
    prism(center+UP*(h-.454+k*.149),Vector3(width+.39,.117,.381+k*.061),[trim,STEEL,BRASS][k],phi)
  # Hand-placed cap, thin enough that the motor runs over it from a ramp.
- prism(mid+UP*(h-.038),Vector3(w+.32,.126,l+.32),SNOW,a)
+ prism(mid+UP*(h-.038),Vector3(w+.32,.126,l+.32),TERRACE,a)
  return b
 
 func incline(p:Vector2,width:float,length:float,low:float,high:float,a=.0):
@@ -100,8 +102,12 @@ func bridge(p:Vector2,w:float,length:float,h:float,a=.0):
   prism(at+UP*.06,Vector3(.106,.059,length),BRASS,a)
   for j in [-1.,1.]:
    var anchor=at+z*(length*.5-.36)*j
-   beam(anchor-UP*.13,anchor-z*(length*.22)*j-UP*2.,.204,.187,WOOD)
-   bell(anchor-UP*1.13,.78)
+   var reach=clampf(h-2.41,.49,1.56)
+   beam(anchor-UP*.13,anchor-z*(length*.22)*j-UP*reach,.204,.187,WOOD)
+   if length>3. and h>3.6:
+    var place=anchor+u*.23*side
+    beam(place-UP*.18,place-UP*.93,.042,.042,STEEL)
+    bell(place-UP*.96,.682)
  var n=ceili(length/2.)
  for j in range(n):
   var at=mid+z*(float(j)/n-.5)*length
@@ -199,11 +205,7 @@ func gate(p:Vector2,width:float,a=.0,base=.0,large=false):
  roof(crown,lint+.61*k,3.65*k,1.264*k,a,k)
  for d in [-1.,1.]:
   var t=crown+z*d*.71*k-UP*k*1.03
-  prism(t,Vector3(1.41,1.66,.18)*k,TEAL,a)
-  for f in [-1.,1.]:
-   var eye=t+z*d*k*.109
-   beam(eye+u*.518*f*k+UP*.39*k,eye-UP*.4*k,.06*k,.09*k,BRASS)
-   beam(eye+u*.259*f*k+UP*.13*k,eye+UP*.33*k,.055*k,.067*k,SEAM)
+  guardian(t,u*d,k)
 func ridge(p:Vector2,length:float,h:float,a=.0,width=1.4):
  block(p,Vector2(width,length),-.3,h,a,"wall",STONE)
  if !visuals:return

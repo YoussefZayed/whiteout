@@ -7,6 +7,8 @@ var map=Terrain.new()
 var g
 var models
 var banner
+var facades
+var atmosphere=[]
 var stage=0
 var items=[]
 var checks=[]

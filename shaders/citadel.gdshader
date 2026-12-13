@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float clock=0.;
 varying vec3 place;
 varying vec3 up;
 varying float variation;
@@ -91,7 +92,16 @@ void fragment(){
   float slat=smoothstep(.417,.465,max(unit.x,unit.y));
   vec3 fire=mix(vec3(1.,.187,.032),vec3(1.,.635,.216),.31+.65*n.g);
   col=fire*(1.-slat)*.61+vec3(.036,.014,.006);
-  shine=fire*(.49+1.61*variation)*(1.-.74*slat);
+  // Light filters through shoji from a hearth below the window. The
+  // deep side and top frames cast an interior shadow on the paper.
+  vec2 pane=uv/max(vec2(.01),UV2);
+  float shutter=smoothstep(.0,.31,pane.x)*smoothstep(.0,.37,1.-pane.x);
+  shutter*=smoothstep(.02,.35,1.-pane.y);
+  float flame=sin(clock*3.93+variation*61.)*.035+sin(clock*9.4+variation*36.)*.019;
+  float inside=.31+.52*shutter+.18*pane.y+flame;
+  shine=fire*(.39+1.58*variation)*(1.-.79*slat)*inside;
+  shine*=vec3(1.,.72+.26*shutter,.54+.31*shutter);
+  col*=inside;
   if(kind==12)shine=fire*3.43;
   rough=.29;
   h-=slat*.03;
@@ -107,6 +117,35 @@ void fragment(){
   snow=pale*pale*.478;
   rough=.192;
   h+=.027*n.g+.02*band;
+ }else if(kind==14){
+  // The roof is planked over joists. Melt and foot traffic expose dark
+  // wood in wind-scoured patches. Raised seams give scale at speed.
+  float seam=uv.x*2.38+.021*(n.b-.5);
+  float end=uv.y*.257+hash(vec2(floor(seam),variation));
+  vec2 groove=abs(fract(vec2(seam,end))-.5);
+  float cut=1.-smoothstep(.434,.493,max(groove.x,groove.y));
+  float wood=texture(grain,uv*vec2(.88,.086)+variation).g;
+  col=mix(vec3(.024,.021,.035),vec3(.238,.159,.104),wood*cut);
+  col+=.086*grit.g;
+  float bank=texture(grain,place.xz*vec2(.119,.064)).g;
+  float frost=.34*bank+.32*n.b+.14*grit.b+.37*rock.r+.074*cut;
+  snow=smoothstep(.41,.602,frost);
+  snow=max(snow,1.-smoothstep(.0,.51,border));
+  h+=.023*cut+.008*wood+.054*snow+.028*n.r;
+  rough=.473;
+ }else if(kind==15){
+  vec3 ice=mix(vec3(.031,.19,.332),vec3(.423,.78,.955),n.g);
+  col=ice*(.59+.43*rock.r);
+  float rim=pow(clamp(1.-abs(dot(VIEW,NORMAL)),0.,1.),2.);
+  shine=vec3(.064,.181,.328)*(.478+rim*1.71+grit.b*.22);
+  rough=.178;
+  h+=.003*n.b;
+ }else if(kind==16){
+  float rib=smoothstep(.28,.481,abs(fract((place.y+.013*n.g)*14.)-.5));
+  vec3 paper=mix(vec3(.64,.073,.009),vec3(1.,.586,.146),.27+.66*n.g);
+  col=paper*(.9-.48*rib);
+  shine=col*(1.92+.224*sin(clock*3.11+place.x+place.z)+.077*sin(clock*8.23+place.x));
+  rough=.81;
  }else if(kind==7){
   snow=1.;
   h+=.014*n.r;
@@ -114,7 +153,7 @@ void fragment(){
  float edge=smoothstep(.0,.026,border);
  h+=edge*.008;
  float bright=pow(max(.0,up.y),3.);
- if(kind!=6&&kind!=12&&kind!=9){
+ if(kind!=6&&kind!=12&&kind!=9&&kind<14){
   snow+=smoothstep(.54,.922,bright+.43*(n.r-.5)+.37*(rock.b-.5)+fillet*.39)*(.68+.29*rock.r);
   snow+=.66*smoothstep(.61,.875,n.b+grit.r*.18)*(1.-smoothstep(.07,.74,max(.0,place.y)));
  }

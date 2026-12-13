@@ -205,6 +205,8 @@ func update(dt,real,snap=false):
  for id in ["wolfrun","wolfhero","wolffar"]:
   g.models.cache[id].surface_get_material(0).set_shader_parameter("clock",t)
  if world.banner:world.banner.set_shader_parameter("clock",t)
+ if world.facades:world.facades.set_shader_parameter("clock",t)
+ for mat in world.atmosphere:mat.set_shader_parameter("clock",t)
  sky.set_shader_parameter("phase",t)
  var sunpos=Vector2(-10,-10)
  if sun_dir.dot(-camera.basis.z)>.21:

@@ -73,7 +73,9 @@ func plank(start:Vector3,stop:Vector3,w:float,a:float):
  if length>6.:
   for d in [-1.,1.]:
    var tip=mid+u*(w*.5+.19)*d
-   bell(tip-UP*1.03,.741)
+   var drop=clampf(tip.y-2.84,.34,.96)
+   beam(tip-UP*.17,tip-UP*drop,.049,.052,STEEL)
+   bell(tip-UP*drop,.701)
 
 func pass_roofs():
  # Both starting cuts turn through ninety degrees, then play differently.

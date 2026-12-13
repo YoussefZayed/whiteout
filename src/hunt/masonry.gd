@@ -15,6 +15,9 @@ const STEEL=10
 const TEAL=11
 const LAMP=12
 const LAKE_ICE=13
+const TERRACE=14
+const ICICLE=15
+const PAPER=16
 const UP=Vector3.UP
 const X=Vector3.RIGHT
 const Z=Vector3.BACK
@@ -45,12 +48,16 @@ class Section:
    dim.append(size)
    dye.append(paint)
   ids.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
- func bake(m,world,mat,cloth=false):
+ func bake(m,world,mat,cloth=false,close=false):
   if pos.is_empty():return
   var mesh=m.mesh(pos,norm,uv,ids,mat,dye,dim)
   var batch=m.put(world,mesh)
   if cloth:batch.extra_cull_margin=4.8
   batch.visibility_range_end=390. if !cloth else 235.
+  if close:
+   batch.visibility_range_end=105.
+   batch.visibility_range_end_margin=8.
+   batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 var world
 var terrain
@@ -59,12 +66,10 @@ var visuals=false
 var rng=RandomNumberGenerator.new()
 var tiles={}
 var strips=Section.new()
-var blocks=[]
-var cubes={}
+var details={}
 var greens={}
 var flares=[]
-var lights=[]
-var detail=1
+var decorating=false
 var seed=0
 func _init(root):
  world=root
@@ -74,8 +79,9 @@ func _init(root):
  visuals=DisplayServer.get_name()!="headless"
 func chunk(at:Vector3):
  var tile=Vector2i(floori(at.x/47.),floori(at.z/47.))
- if not tiles.has(tile):tiles[tile]=Section.new()
- return tiles[tile]
+ var table=details if decorating else tiles
+ if not table.has(tile):table[tile]=Section.new()
+ return table[tile]
 func tone(mat:int,occlusion=1.)->Color:return Color(mat/16.,occlusion,rng.randf(),1.)
 func vec(v:Vector2)->Vector3:return Vector3(v.x,0.,v.y)
 func plane(v:Vector3)->Vector2:return Vector2(v.x,v.z)
@@ -243,8 +249,11 @@ func tower(p:Vector2,k:float,a:float,levels=3,solid=true):
 func finish():
  if !visuals:return
  var mat=m.shader("citadel",{"grain":m.grain})
+ world.facades=mat
  for q in tiles.values():q.bake(m,world,mat)
  tiles.clear()
+ for q in details.values():q.bake(m,world,mat,false,true)
+ details.clear()
  world.banner=m.shader("standard",{"fabric":m.grain})
  strips.bake(m,world,world.banner,true)
  for set in greens.values():

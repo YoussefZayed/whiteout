@@ -41,8 +41,10 @@ func build():
   yoke(Vector3(station[0],station[1],station[2]),deg_to_rad(station[3]))
  for j in SCOUTS[world.stage]:
   shrine(plane(j),j.y,.0)
+ chimneys()
  perimeter()
  if visuals:
+  dress_town()
   bake_valley()
   finish()
 func village():
