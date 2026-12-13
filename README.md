@@ -1,6 +1,6 @@
 # Whiteout
 
-**[Play in your browser](https://whiteout-production.up.railway.app/) · [Controls and routes](docs/controls.md) · [Build for the web](docs/web.md)**
+**[Play now](https://whiteout-production.up.railway.app/) · [Windows](https://github.com/YoussefZayed/whiteout/releases/latest/download/Whiteout-windows-x86_64.zip) · [Linux](https://github.com/YoussefZayed/whiteout/releases/latest/download/Whiteout-linux-x86_64.zip) · [Gameplay video · 264 MB](https://github.com/YoussefZayed/whiteout/releases/latest/download/Gameplay.mp4) · [Field guide](docs/controls.md)**
 
 Run as an arctic wolf. Vault a shrine rail, skid under a gate and fire a gust of wind through the ice holding a packmate. Pick your way back over the rooftops, or leave the village and try to outrun an avalanche.
 
@@ -8,7 +8,9 @@ Run as an arctic wolf. Vault a shrine rail, skid under a gate and fire a gust of
 
 ## First run
 
-Choose **Pack Hunt**. Walk, sprint, turn and shoot in any direction. Follow a red beacon and shoot the ice. Reach the freed wolf to set a checkpoint. When everyone is with you, return to the central gate. A detour along a roof can put you above a fight. A well-timed slide gives your next shots double damage.
+Use a mouse and keyboard. Pick **Pack Hunt** and start with Lantern Pass. Hold **W**, tap **Space** at the first timber and shoot the red ice as you clear it. Slide under the next beam and turn toward any red beacon. Get close to a freed wolf to set a checkpoint. Bring the whole pack back to the central gate.
+
+For a faster route, climb the ramp on the right at the start. Jump from one gold edge to the next to earn a tailwind and immediately refill your dash. There are 24 of these jumps across the three districts, all possible in either direction. A slide or wall run doubles the damage of a wind shot.
 
 | Move | Control |
 | --- | --- |
@@ -17,9 +19,16 @@ Choose **Pack Hunt**. Walk, sprint, turn and shoot in any direction. Follow a re
 | Hop, vault or rebound | Tap Space |
 | Leap, climb or wall-run | Hold Space |
 | Slide or roll | Shift |
+| Carve a corner | Slide, turn, release Shift facing the exit |
 | Dash or smash ice | Right click |
+| Pull toward a blue bell | E or middle click in districts II and III |
+| Quick turn | X |
 | Focus or howl | F or Q |
 | Map or pause | Tab or Esc |
+| Race your best clean run | G |
+| Retry or restart | R or Shift + R |
+
+The browser uses WebGL 2. Start with **Auto** or try [Performance](https://whiteout-production.up.railway.app/?quality=performance) on a slower machine. **P** switches between Performance and your previous setting. If you feel a hitch, press **Esc**, then **V**. The pause screen shows the slowest frame and marks its position on the map if it took at least 50 ms. [Graphics and troubleshooting](docs/web.md#graphics)
 
 ## Three ways to run
 
@@ -31,13 +40,21 @@ Choose **Pack Hunt**. Walk, sprint, turn and shoot in any direction. Follow a re
 
 | Lantern Pass | Glass Harbor |
 | --- | --- |
-| ![A cast of wind on the way through the gate](docs/images/lantern-pass.jpg) | ![Jumping through moonlight under the aurora](docs/images/glass-harbor.jpg) |
+| ![Vaulting the rail under the lanterns](docs/images/lantern-pass.jpg) | ![Running across moonlit ice between two moored boats](docs/images/glass-harbor.jpg) |
+| **Roof gaps** | **Wall run** |
+| ![Leaping between gold roof edges](docs/images/roof-gap.jpg) | ![Skimming a wall with one paw braced against the timber](docs/images/wall-run.jpg) |
+| **Breaking a seal** | **Personal best** |
+| ![A wind shot shatters a barrier under a bridge](docs/images/red-ice.jpg) | ![Following the blue wolf along a recorded run](docs/images/ghost.jpg) |
 | **The Sky Keep** | **Borealis** |
 | ![The rescued pack under the central arch](docs/images/sky-keep.jpg) | ![Wolves running between ice walls under the aurora](docs/images/borealis.jpg) |
 | **First Light** | **WebGL 2 in Chrome** |
 | ![Racing a migrating herd through the snow](docs/images/herd.jpg) | ![The starting view in the browser at 1920 by 1080](docs/images/web.jpg) |
 
-These are frames rendered in the game. The desktop shots use scripted controls. The browser shot comes from the live Railway build.
+These are frames rendered in the game. The desktop shots use scripted controls. The browser shot comes from the live Railway build. The [1080p60 gameplay video](https://github.com/YoussefZayed/whiteout/releases/latest/download/Gameplay.mp4) includes a full rescue, rooftop shortcuts, the crowned raven and all eight Sky Steps.
+
+## Play offline
+
+Download the [latest release](https://github.com/YoussefZayed/whiteout/releases/latest) and extract the archive. Open **Whiteout.exe** on Windows or run `./Whiteout` inside the extracted Linux folder. Both builds are for x86-64. No engine installation is needed to play. The browser and desktop versions keep separate local saves.
 
 ## Run locally
 
@@ -58,7 +75,9 @@ godot --headless --export-release Linux build/Whiteout
 ./build/Whiteout
 ```
 
-On Linux, `tools/install.sh` installs the build under Documents/Whiteout and registers a per-user desktop entry for the Whiteout launcher. The [web export guide](docs/web.md) covers local serving and Railway.
+On Linux, `tools/install.sh` installs the build under Documents/Whiteout and registers a per-user desktop entry for the Whiteout launcher. For Windows, use the Windows export template and `godot --headless --export-release Windows build/Whiteout.exe`. Run `python3 tools/package.py linux` or `python3 tools/package.py windows` to make and verify the corresponding ZIP. With both executables built, omit the platform to package both.
+
+The [web export guide](docs/web.md) covers local serving, Railway and the [frame-time tests](docs/web.md#measuring-frame-times). To render the chaptered film with Godot and FFmpeg, run `tools/movie.sh` on a machine with a graphics display. Set `MOVIE_PROFILE=share` for a smaller download.
 
 ## Inside the project
 
@@ -74,7 +93,7 @@ The optional generators use NumPy, SciPy, Pillow, scikit-image, fast-simplificat
 
 ## Verify a change
 
-Run `tools/verify.sh 60` in Bash with Godot on the path or set `GODOT` to the executable. The suite checks movement, branching routes, checkpoint recovery, combat, Sky Steps and multiple rescue orders. The scripts exercise the game controller without writing to player saves.
+Run `tools/verify.sh 60` in Bash with Godot on the path or set `GODOT` to the executable. The suite checks movement, branching routes, checkpoint recovery, combat, Sky Steps, frame pacing, personal-best ghosts and three rescue orders per district. The scripts exercise the game controller without writing to player saves.
 
 ```sh
 godot --headless --script tools/footing.gd

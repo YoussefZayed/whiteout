@@ -60,7 +60,7 @@ In **Sky Steps** land on all eight ice floes. Tap for short gaps, hold for longe
 | C | Look behind you. |
 | H | Cycle between Adaptive, Clear and Full displays. |
 | P | Switch to Performance graphics or return to your previous setting. |
-| V | Show frame rate, resolution, peak frame time and the number of frames that took at least 50 ms this attempt. Check the numbers while paused. |
+| V | Toggle frame timing. While paused, see where the slowest frame happened. |
 | R | Retry the checkpoint. In Free run, return to your selected starting point. |
 | Shift + R | Restart the whole district or trail. |
 | Escape | Pause or return to the previous screen. |
@@ -69,5 +69,7 @@ In **Sky Steps** land on all eight ice floes. Tap for short gaps, hold for longe
 Link actions within 4.45 seconds to build a multiplier up to 3×. At high flow the stride quickens and the music builds. Camera motion, sensitivity, music and sound effects are adjustable in Settings.
 
 The browser starts on **Auto**, which reduces rendering work if the frame rate stays low. **Ultra** forces full resolution. **Balanced** retains shadows and a lighter shutter. **Performance** and **Low** reduce both scene detail and render resolution. The HUD stays sharp. For a slower laptop, open [Performance](https://whiteout-production.up.railway.app/?quality=performance) or [Low](https://whiteout-production.up.railway.app/?quality=low). The link only changes this session. After a new release, reload the page once for the latest files.
+
+If a run stutters, press **Esc**, then **V** before restarting. The top line shows recent frame times. The second line keeps the highest frame time and the number of frames that took at least 50 ms since the last restart or checkpoint retry. When one crosses that threshold, the gold line gives the time, location, action and graphics level at the worst frame. In Pack Hunt a gold ring marks the spot on the pause map. On the trails the location is a distance in metres. A screenshot of that screen helps pinpoint a problem. The game keeps these readings in memory and never sends them anywhere.
 
 Checkpoints last for the current run. Best scores, completed districts and preferences persist locally. In the browser, use the same site and profile to keep progress. Clearing site data removes those saves. The native game stores progress separately in `user://pack.cfg`. Look for the file under `~/.local/share/godot/app_userdata/Whiteout/` on Linux or `%APPDATA%\Godot\app_userdata\Whiteout\` on Windows. The optional ghost recordings are the `pack-*.run` files next to it.

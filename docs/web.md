@@ -38,10 +38,47 @@ The first command extracts only deployable files. The last command creates the p
 
 After deployment, check `railway deployment list --json` for a successful release with `meta.website.runtime` set to `static`. From the repository root, run `python3 tools/web/verify.py` with the public URL as the argument. Then test a jump, mouse capture, pause and resume.
 
-[Railway Websites](https://docs.railway.com/websites) lists the static hosting limits and pricing. A 57 MB build takes roughly 5.7 GB for 100 full cold downloads. Bandwidth and requests for a static Website are unmetered. Account subscriptions, an optional domain and any additional server processes have separate costs.
+[Railway Websites](https://docs.railway.com/websites) lists the static hosting limits and pricing. A 57.3 MB build takes about 5.73 GB for 100 complete cold downloads. At the time of this release, the additional hosting cost for that traffic is **$0**. Static Websites have unmetered requests and bandwidth. An account subscription, an optional domain and any additional server processes have separate costs.
 
 ## Graphics
 
 [Godot's Web export](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) uses the Compatibility renderer. Ultra draws at the full canvas resolution. A depth-based camera shutter, edge smoothing, local contact shading and a separate color grade are implemented in the shaders. Native Forward+ uses the velocity buffer, including animation, and the engine's ambient occlusion. Look at the [WebGL 2 capture](images/web.jpg) for an example of the browser edition.
 
-A lower resolution preset trades sharpness for speed. Change Graphics under Settings. Reducing Camera motion also reduces the shutter effect. A first visit can take longer while a browser downloads the assets and compiles shaders. A fresh tab after a deployment picks up the new release.
+The site sets a high-DPI canvas. **Settings → Graphics** changes 3D detail and render resolution. The HUD retains its resolution. Reducing **Camera motion** also reduces the shutter effect.
+
+| Launch setting | Web rendering |
+| --- | --- |
+| [Auto](https://whiteout-production.up.railway.app/?quality=auto) | Default. Starts at up to 3.69 megapixels, which covers 2560 × 1440. Lowers the budget if the frame rate stays below 50 FPS. |
+| [Ultra](https://whiteout-production.up.railway.app/?quality=ultra) | Full canvas resolution, contact shading, motion blur, glow and directional shadows. |
+| [Balanced](https://whiteout-production.up.railway.app/?quality=balanced) | Up to 91% on each axis and 2.08 megapixels. Retains shadows and a shorter blur filter. |
+| [Performance](https://whiteout-production.up.railway.app/?quality=performance) | Up to 72% on each axis and 1.07 megapixels. Disables dynamic shadows and the expensive camera filter. |
+| [Low](https://whiteout-production.up.railway.app/?quality=low) | Up to 54% on each axis and 0.56 megapixels. Also reduces particles and distant detail. |
+
+These links override saved quality for this visit. Press **P** to switch quickly to Performance and back. Returning to Auto with P remembers the measured level. Auto ignores one isolated stall per sampling window and tries a higher level only between courses, after a stable run. Choosing Auto in Settings starts a fresh estimate.
+
+### If a run hitches
+
+1. After updating the game, reload once. Wait for the preparation screen to finish. Whiteout downloads the full game up front. Each course is built before the start and remains in memory through the run. Trees, buildings and ice come into view without a network request.
+2. If you feel a pause, press **Esc**, then **V**. Capture the pause screen before retrying. It shows the rendering method, window size, current quality, recent FPS and peak frame time. The run summary keeps the worst frame time and the number of frames of at least 50 ms.
+3. If a frame took at least 50 ms, a gold line records the time, coordinates or trail distance, action and quality at the worst frame. A gold ring on the Pack Hunt map marks the spot. The action describes what was happening at that moment. The underlying cause can be different.
+4. Repeat the same move in [Performance with timing enabled](https://whiteout-production.up.railway.app/?quality=performance&fps). For a useful [issue report](https://github.com/YoussefZayed/whiteout/issues), include the screenshots, browser, OS, graphics hardware if known and whether the hitch repeats after a retry. The game never uploads these measurements.
+
+![A running WebGL 2 session with the optional timing display](images/web-timing.jpg)
+
+## Measuring frame times
+
+Use a desktop Godot build from the project root with a graphics display. The first command renders a complete scripted trip through Glass Harbor. The second forces a series of graphics changes on a running scene in Lantern Pass. Output goes into the selected capture directory. Run each comparison at the same resolution with the same graphics driver and cache state.
+
+```sh
+export WHITEOUT_CAPTURE_DIR="$PWD/build/captures"
+godot --windowed --resolution 1280x720 --audio-driver Dummy \
+  --rendering-method gl_compatibility -- hunt 1 harbor 0,69 play perf preflight webtest quality=performance
+godot --windowed --resolution 1280x720 --audio-driver Dummy \
+  --rendering-method gl_compatibility -- hunt 0 switch graphicscheck preflight webtest
+```
+
+`harbor/frames.csv` records the simulation time, time through the draw call, submitted primitives, draw calls, position and combat counters per frame. `switch/transitions.csv` separates the preset update from the full frame. The captures exercise the native OpenGL compatibility path. Browser scheduling, JavaScript, shader translation, device power limits and display presentation can change the result in WebGL.
+
+For this release, a live 1080p Chrome sample on an RTX 5090 recorded 393 animation callbacks at 60 FPS across the opening vault, wind shots, slide and quick turn. The longest callback interval was 21 ms. The same session showed a separate 517 ms stall on the first manual graphics switch. That observation prompted the final shader warmup and map changes. Those changes were tested with native graphics, and the published web files were verified by hash. The browser sample predates those changes.
+
+The native cold-cache test at 640 × 360 with Mesa llvmpipe took 1,540 ms on the first switch before warming the unshadowed path. Three trials with that path prepared took 71–75 ms, close to ordinary frames on the same software renderer. This moves some work into the preparation screen. Actual frame times depend on the player's GPU and browser.
