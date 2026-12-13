@@ -11,18 +11,24 @@ if [[ -z ${1:-} ]]; then
     --fixed-fps 60 --write-movie "$stem.avi" -- reel | tee "$stem.log"
 fi
 test -s "$stem.avi"
+grep -q '^HOME pass won rescued=3' "$stem.log"
+grep -q '^HOME roofs .*gaps=2' "$stem.log"
+grep -q '^HOME mantle .*climbs=1' "$stem.log"
+grep -q '^HOME seam .*walls=1' "$stem.log"
+grep -q '^HOME harbor .*pulls=1' "$stem.log"
+grep -q '^HOME keep won rescued=5' "$stem.log"
 grep -q '^OUT 5 .*steps=8$' "$stem.log"
 grep -q '^OUT 4 .*crown=0 ' "$stem.log"
 if grep -Eq 'ERROR|^contact |^OUT .* lost ' "$stem.log"; then exit 1; fi
 frames=$(awk '/^DURATION /{print $2-1}' "$stem.log")
 test "$frames" -gt 0
-mapfile -t cuts < <(awk '/^CUT [0-4] at/{print $4-1} /^BRIEF Sky Steps at/{print $5-1}' "$stem.log")
-test "${#cuts[@]}" -eq 6
+mapfile -t cuts < <(awk '/^DISTRICT (pass|roofs|mantle|harbor|keep) at|^CUT [0-4] at/{print $4-1} /^BRIEF Sky Steps at/{print $5-1}' "$stem.log")
+test "${#cuts[@]}" -eq 11
 marks=(0 "${cuts[@]}" "$frames")
-titles=("Whiteout" "First Light" "The Narrows" "Split Sky" "Borealis" "Heart of Winter" "Free run – Sky Steps")
+titles=("Whiteout" "Lantern Pass" "Roof gaps" "Climbing and wall runs" "Glass Harbor" "The Sky Keep" "First Light" "The Narrows" "Split Sky" "Borealis" "Heart of Winter" "Free run – Sky Steps")
 {
   printf ';FFMETADATA1\ntitle=Whiteout – Run with the Pack\n'
-  printf 'comment=In-game footage with scripted controls and cuts between trails.\n'
+  printf 'comment=In-game footage using scripted controls. Includes a full rescue and highlights from the other routes.\n'
   for i in "${!titles[@]}"; do
     printf '[CHAPTER]\nTIMEBASE=1/60\nSTART=%d\nEND=%d\ntitle=%s\n' \
       "${marks[i]}" "${marks[i+1]}" "${titles[i]}"

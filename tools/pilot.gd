@@ -112,12 +112,78 @@ func run_trial(g):
       g.activate()
     if tick%120==0:await g.get_tree().process_frame
    print("  END ",auto," ",g.state," s=",roundi(g.s)," score ",g.score," time ",g.elapsed," kills ",g.kills," crown ",g.crown," tries ",g.attempts)
+func districts(g,frame:int)->int:
+ # Use normal player inputs, damage, scoring and cooldowns. A long take
+ # shows a complete rescue, then shorter cuts show alternate approaches.
+ var dt=1./60.
+ var tree=g.get_tree()
+ var takes=[
+  [0,"pass",95,0,1800],
+  [0,"roofs",0,12,417],
+  [0,"mantle",0,0,145],
+  [0,"seam",0,0,136],
+  [1,"harbor",77,0,443],
+  [2,"keep",69,0,2700]]
+ for sc in takes:
+  var name0=sc[1]
+  g.hud_mode=0
+  g.load_level(6+sc[0])
+  print("DISTRICT ",name0," at ",frame)
+  if name0 in ["roofs","seam"]:g.test.append(name0)
+  var controls
+  if name0 in ["mantle","seam"]:
+   controls=load("res://tools/technique.gd").new(g)
+  else:
+   controls=load("res://tools/pursuit.gd").new(g,0)
+  for k in sc[2]:
+   g.current_t+=dt
+   g.clock+=dt
+   g.hunt.preview(dt)
+   g.ui.queue_redraw()
+   g.sound.mix_game(g,dt)
+   await tree.process_frame
+   frame+=1
+  g.activate()
+  var was_muted=g.sound.muted
+  var cut=true
+  for k in sc[4]:
+   if g.state!="run":break
+   var skip=k<sc[3] or (name0=="keep" and k>=181 and k<1710)
+   g.sound.muted=was_muted or skip
+   controls.next(dt)
+   if !controls.death.is_empty():
+    push_error("District run interrupted by "+controls.death)
+    break
+   if skip:
+    cut=true
+    continue
+   if cut and g.shutter:g.shutter.values.x=.0
+   cut=false
+   g.ui.queue_redraw()
+   g.sound.mix_game(g,dt)
+   if k%120==0:print("run ",name0," ",frame," rescued ",g.hunt.found," hp ",g.hunt.health)
+   await tree.process_frame
+   frame+=1
+  g.sound.muted=was_muted
+  if name0 in ["roofs","seam"]:g.test.remove_at(g.test.size()-1)
+  if g.state=="won":
+   for k in 64:
+    g.clock+=dt
+    g.ui.queue_redraw()
+    g.sound.mix_game(g,dt)
+    await tree.process_frame
+    frame+=1
+  var body=g.hunt.body
+  print("HOME ",name0," ",g.state," rescued=",g.hunt.found," gaps=",g.hunt.cleared," climbs=",body.climbs," walls=",body.walls," pulls=",body.pulls," counters=",g.hunt.fight.counters)
+ return frame
+
 func reel(g):
  # Record full-speed play with the default HUD. Each section uses its
  # own real controller and hazards. The first run starts from rest.
  var dt=1./60.
  var frame=0
  var steps_only=g.test.has("steps-only")
+ Engine.max_fps=0
  for k in (0 if steps_only else 187):
   g.clock+=dt
   g.current_t=g.clock
@@ -126,6 +192,7 @@ func reel(g):
   g.sound.mix_game(g,dt)
   await g.get_tree().process_frame
   frame+=1
+ if !steps_only:frame=await districts(g,frame)
  var scenes=[[0,0,956],[1,385,658],[2,62,503],[3,72,345],[4,2231,2790],[5,0,4461]]
  if steps_only:scenes=[scenes[-1]]
  for sc in scenes:
