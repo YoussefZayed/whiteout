@@ -4,7 +4,14 @@ var level
 var mats={}
 var forms={}
 var boss
-var particles=[]
+const SWATCH={"gold":0,"red":1,"white":3,"rune":4,"frost":5}
+const CAPACITY=288
+var debris
+var writing=0
+var tail_time=.0
+var winds=[]
+var age=[]
+var next_wind=0
 var active=[]
 var cursor=0
 var rng=RandomNumberGenerator.new()
@@ -63,6 +70,7 @@ func _init(bank,course):
  point_light.light_energy=2.4
  point_light.visible=false
  level.add_child(point_light)
+ make_wind()
  for item in course.items:
   build(item)
   if course.endless and item.type in ["log","arch"] and item.s>152. and item.s<course.distance-152.:
@@ -287,10 +295,10 @@ func reset(s):
   it.fired=false
   it.hp=3 if it.type=="wall" else (2 if it.type=="eye" and level.stage>1 else 1)
  cursor=0
- for part in particles:part.obj.queue_free()
- particles.clear()
+ clear_effects()
 func display(s,t):
  time=t
+ if debris:mats.scatter.set_shader_parameter("clock",t)
  m.cache.raven.surface_get_material(0).set_shader_parameter("clock",t)
  for mat in wisps:mat.set_shader_parameter("clock",t)
  for k in ["print","glow","ember","veil"]:mats[k].set_shader_parameter("clock",t)
@@ -335,77 +343,115 @@ func display(s,t):
   boss.position=level.at(z,flank,height)
   boss.rotation=Vector3(-.11-.142*strike,-level.angle_at(z)-flank*.053,.31*cos(1.23*a)+1.07*retreat)
   boss.set_instance_shader_parameter("charge",.33+.794*strike+.17*boss_stage)
-func burst(p,col,count=20):
+# A reusable mesh for each live gust. Curve and width depend on its
+# transform and uniforms, so casting while running has no mesh uploads.
+func make_wind():
  if DisplayServer.get_name()=="headless":return
- for j in count:
-  var matter="feather" if col=="red" and j%3!=0 else col
-  var flake=matter=="feather"
-  var node=prop(level,"spike",p,Vector3(.109,.42,.034) if flake else Vector3(.047,.16,.047)*rng.randf_range(.4,1.53),matter)
-  var vel=Vector3(rng.randf_range(-1,1),rng.randf_range(-.38,1),rng.randf_range(-1,1)).normalized()*rng.randf_range(2.,16.)
-  node.rotation=vel
-  particles.append({"obj":node,"v":vel,"life":rng.randf_range(.28,.88),"fade":false})
-func shatter(it):
- if DisplayServer.get_name()=="headless":return
- var base=it.node
- var pos=base.position
- var basis=base.basis
- for j in 72:
-  var lane=rng.randf_range(-7.5,7.5)
-  var p=pos+basis*Vector3(lane,rng.randf_range(.3,4.42),rng.randf_range(-.55,.5))
-  var size=rng.randf_range(.025,.46)
-  var node=prop(level,"rock"+str(j%4),p,Vector3(size,size*rng.randf_range(1.,2.),size*.66),"ice" if it.type=="rift" else "cursed")
-  var v=basis*Vector3(lane*.97+rng.randf_range(-6.,6.),rng.randf_range(-4.,11.),rng.randf_range(-23.,4.))
-  particles.append({"obj":node,"v":v,"life":rng.randf_range(.38,.82),"fade":false})
-func ray(a,b,col,r=.042):
- if DisplayServer.get_name()=="headless":return
- var hot=col=="red"
- var dir=(b-a).normalized()
- var h=dir.cross(Vector3.UP).normalized()
- var v=h.cross(dir)
  var pts=PackedVector3Array()
  var n=PackedVector3Array()
  var uvs=PackedVector2Array()
  var colors=PackedColorArray()
  var indices=PackedInt32Array()
- var curl=rng.randf_range(.0,TAU)
- var length=minf(56.,a.distance_to(b))
- var k=.21 if hot else .043
  for strand in 3:
   var start=pts.size()
-  var rad=(.457 if hot else .078) if strand==0 else (.139 if hot else .046)
   for i in 37:
    var f=i/36.
-   var angle=curl+f*9.7+TAU*strand*.32
-   var dir2=h*cos(angle)+v*sin(angle)
-   var path=h*sin(f*TAU+curl)+v*cos(f*5.+curl)
-   var centre=a.lerp(b,f)+sin(f*PI)*(path*.21+dir2*k*(strand+.4)*minf(3.4,length*.16))
-   var width=(rad*(.32+sin(f*PI)*2.)+f*r*.36)*(1.+f*1.7)
-   var normal=h if strand%2==0 else v
-   for edge in [-1,1]:
-    pts.append(centre+normal*width*edge)
-    n.append(dir2)
-    uvs.append(Vector2(f,.5+edge*.5))
-    colors.append(Color(1. if strand==0 else .51,0.,.26*strand))
+   for side in 2:
+    pts.append(Vector3(.0,.0,f))
+    n.append(Vector3.UP)
+    uvs.append(Vector2(f,float(side)))
+    colors.append(Color(.5*strand,.0,.0))
    if i>0:
-    var idx=start+i*2
-    indices.append_array(PackedInt32Array([idx-2,idx-1,idx,idx,idx-1,idx+1]))
- var obj=m.put(level,m.mesh(pts,n,uvs,indices,mats.trace,colors))
- obj.set_instance_shader_parameter("hot",1. if hot else 0.)
- obj.cast_shadow=0
- particles.append({"obj":obj,"life":.184,"fade":true})
+    var at=start+i*2
+    indices.append_array(PackedInt32Array([at-2,at-1,at,at,at-1,at+1]))
+ var trace=m.mesh(pts,n,uvs,indices,mats.trace,colors)
+ for i in 6:
+  var node=m.put(level,trace)
+  node.cast_shadow=0
+  node.visible=false
+  node.extra_cull_margin=6.
+  winds.append(node)
+  age.append(1.)
+ mats.scatter=m.shader("scatter")
+ var chip=forms.spike.duplicate()
+ chip.material=mats.scatter
+ debris=MultiMesh.new()
+ debris.transform_format=MultiMesh.TRANSFORM_3D
+ debris.use_custom_data=true
+ debris.mesh=chip
+ debris.instance_count=CAPACITY
+ var bank=MultiMeshInstance3D.new()
+ bank.multimesh=debris
+ bank.cast_shadow=0
+ bank.custom_aabb=AABB(Vector3(-8192,-4096,-8192),Vector3(16384,8192,16384))
+ level.add_child(bank)
+
+func clear_effects():
+ if !debris:return
+ writing=0
+ tail_time=.0
+ for i in winds.size():
+  winds[i].visible=false
+  age[i]=1.
+ for i in CAPACITY:
+  debris.set_instance_transform(i,Transform3D.IDENTITY)
+  debris.set_instance_custom_data(i,Color(-8.,.0,.0,.0))
+ # Let the first ready frame compile both transparent and opaque variants.
+ # These have expired, so the pass cannot leave any pixels on the image.
+ winds[0].custom_aabb=AABB(Vector3(-4096,-4096,-4096),Vector3(8192,8192,8192))
+ winds[0].set_instance_shader_parameter("age",1.)
+ winds[0].visible=true
+ debris.visible_instance_count=1
+
+func flake(p:Vector3,v:Vector3,style:int):
+ var side=v.cross(Vector3.FORWARD)
+ if side.length_squared()<.0001:side=Vector3.RIGHT
+ else:side=side.normalized()
+ var axes=Basis(side,v,side.cross(v).normalized())
+ debris.set_instance_transform(writing,Transform3D(axes,p))
+ debris.set_instance_custom_data(writing,Color(fposmod(time,4.),floorf(time*.25),style,rng.randf()))
+ writing=(writing+1)%CAPACITY
+ tail_time=time+.89
+ debris.visible_instance_count=CAPACITY
+
+func burst(p,col,count=20):
+ if !debris:return
+ var style=SWATCH.get(col,0)
+ for j in count:
+  var dir=Vector3(rng.randf_range(-1,1),rng.randf_range(-.38,1),rng.randf_range(-1,1)).normalized()
+  flake(p,dir*rng.randf_range(2.,16.),2 if style==1 and j%3!=0 else style)
+
+func shatter(it):
+ if !debris:return
+ var base=it.node
+ for j in 72:
+  var lane=rng.randf_range(-7.5,7.5)
+  var p=base.position+base.basis*Vector3(lane,rng.randf_range(.3,4.42),rng.randf_range(-.55,.5))
+  var v=base.basis*Vector3(lane*.97+rng.randf_range(-6.,6.),rng.randf_range(-4.,11.),rng.randf_range(-23.,4.))
+  flake(p,v,6 if it.type=="rift" else 7)
+
+func ray(a:Vector3,b:Vector3,col,r=.042):
+ if winds.is_empty() or a.distance_squared_to(b)<.00001:return
+ var dir=(b-a).normalized()
+ var h=dir.cross(Vector3.UP)
+ if h.length_squared()<.0001:h=dir.cross(Vector3.RIGHT)
+ h=h.normalized()
+ var obj=winds[next_wind]
+ obj.custom_aabb=AABB()
+ obj.transform=Transform3D(Basis(h,dir.cross(h),b-a),a)
+ obj.set_instance_shader_parameter("hot",1. if col=="red" else .0)
+ obj.set_instance_shader_parameter("seed",rng.randf_range(.0,TAU))
+ obj.set_instance_shader_parameter("breadth",r)
+ obj.set_instance_shader_parameter("age",.0)
+ obj.visible=true
+ age[next_wind]=.0
+ next_wind=(next_wind+1)%winds.size()
 func tick(dt):
  boss_fall=maxf(0.,boss_fall-dt)
- for j in range(particles.size()-1,-1,-1):
-  var it=particles[j]
-  it.life-=dt
-  if it.life<=0:
-   it.obj.queue_free()
-   particles.remove_at(j)
-  elif it.fade:
-   it.obj.set_instance_shader_parameter("age",1.-it.life/.184)
-  else:
-   it.v.y-=19.*dt
-   it.obj.position+=it.v*dt
-   it.obj.rotation.x+=dt*8.
-   it.obj.rotation.y+=dt*3.5
-   it.obj.scale*=exp(-dt*2.51)
+ if !debris:return
+ if debris.visible_instance_count and time>=tail_time:debris.visible_instance_count=0
+ for j in winds.size():
+  if !winds[j].visible:continue
+  age[j]+=dt/.184
+  if age[j]>=1.:winds[j].visible=false
+  else:winds[j].set_instance_shader_parameter("age",age[j])

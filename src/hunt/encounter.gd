@@ -2,6 +2,7 @@ extends RefCounted
 ## Wind casts are traced through the walkable geometry. Targets only enter
 ## the reticle when a line of sight exists, even on the other side of a roof.
 const Layout=preload("res://src/hunt/layouts.gd")
+const Crystal=preload("res://src/hunt/crystal.gd")
 const UP=Vector3.UP
 var world
 var g
@@ -82,13 +83,9 @@ func beacon(parent,style=.0):
  beam.set_instance_shader_parameter("style",style)
  return beam
 func target(kind,anchor,r,hp):
- var entry={"kind":kind,"point":anchor,"node":null,"size":r,"hp":hp,"max_hp":hp,"pieces":[],"block":null,"hot":.0,"active":true,"gem":null}
+ var entry={"kind":kind,"point":anchor,"node":null,"size":r,"hp":hp,"max_hp":hp,"skin":null,"breakup":.0,"block":null,"hot":.0,"active":true,"gem":null}
  targets.append(entry)
  return entry
-func shard(parent,at,size,rot,entry):
- var obj=effects.prop(parent,"rock"+str(rng.randi_range(0,3)),at,size,null,rot)
- obj.material_override=mat
- entry.pieces.append(obj)
 func make_shrine(origin):
  var node=effects.root()
  node.position=origin+UP*.127
@@ -110,13 +107,15 @@ func make_shrine(origin):
  v.visited=false
  effects.motes(node,81,4).position.y=.57
  shrines.append(v)
+ var shell=Crystal.new(14761+v.index)
  for n in 16:
   var a=n*TAU/16.
   var dir=Vector3(sin(a),0.,cos(a))
   var h=rng.randf_range(.55,1.1) if n%4 in [0,1] else rng.randf_range(1.73,2.82)
   var at=dir*(1.29+.152*cos(a*3.))+UP*(h*.39)
   var scale=Vector3(rng.randf_range(.13,.34),h*.61,rng.randf_range(.18,.39))
-  shard(node,at,scale,Vector3(.131,a,-.28),v)
+  if visuals:shell.grow(at,scale,Vector3(.181,a,-.28))
+ if visuals:shell.bake(world,v,mat)
 func make_curtain(data):
  var a=deg_to_rad(data[2])
  var len0=data[3]
@@ -130,14 +129,17 @@ func make_curtain(data):
  v.block=world.map.insert(p,Vector2(len0,2.041),elevation-.241,elevation+3.28,a,"shard")
  v.length=len0
  curtains.append(v)
+ var shell=Crystal.new(11691+curtains.size())
  var count=ceili(len0/.57)
  for j in count:
   var x=len0*((j+.5)/count-.5)
   var k=1.-pow(2.*x/len0,2.)
   var h=1.87+1.11*k+.61*sin(j*2.72)
   var rot=Vector3(rng.randf_range(-.21,.213),.023,.104*sin(j))
-  shard(v.node,Vector3(x,h*.44,.0),Vector3(.499,h*.62,.62),rot,v)
-  shard(v.node,Vector3(x,.013,.12),Vector3(.71,.73,.847),rot,v)
+  if visuals:
+   shell.grow(Vector3(x,h*.44,.0),Vector3(.499,h*.62,.62),rot)
+   shell.grow(Vector3(x,.013,.12),Vector3(.71,.73,.847),rot)
+ if visuals:shell.bake(world,v,mat)
  var emblem=effects.prop(v.node,"raven",Vector3(0,1.47,.73),Vector3.ONE*.72)
  emblem.set_instance_shader_parameter("charge",.91)
  effects.motes(emblem,47,4)
@@ -185,13 +187,16 @@ func reset(fresh):
    v.dial.set_instance_shader_parameter("saved",.0)
  for it in targets:
   it.hot=.0
-  if fresh or it==king:it.hp=it.max_hp
+  if fresh:it.hp=it.max_hp
   it.active=it!=king and it.hp>0
   it.node.visible=it.active
   if it.block:it.block.enabled=it.active
-  for node in it.pieces:
-   node.set_instance_shader_parameter("heat",.0)
-   node.set_instance_shader_parameter("fracture",1.-float(it.hp)/it.max_hp)
+  if it.skin:
+   it.skin.visible=it.active
+   it.skin.set_instance_shader_parameter("heat",.0)
+   it.skin.set_instance_shader_parameter("fracture",1.-float(it.hp)/it.max_hp)
+   it.skin.set_instance_shader_parameter("breakup",.0)
+   it.breakup=.0
  for v in shrines:v.bond.visible=!v.visited
  for v in birds:
   v.wait=1.5+fposmod(v.phase,1.34)
@@ -203,11 +208,10 @@ func reset(fresh):
   v.vel=Vector3.ZERO
  goal.visible=false
  flare.visible=false
+ flash=.0
  g.target=null
  if world.found==shrines.size():open_gate()
- for part in effects.particles:
-  if is_instance_valid(part.obj):part.obj.queue_free()
- effects.particles.clear()
+ effects.clear_effects()
 func open_gate():
  goal.visible=true
  if king and king.hp>0:
@@ -223,6 +227,7 @@ func open_gate():
   g.toast("RETURN TO THE GOLDEN GATE",2.2)
  announce=1.61
 func flare_at(point,cold=true):
+ if !g.native_renderer:return
  flare.visible=true
  flare.position=point
  flare.omni_range=5.42 if cold else 8.72
@@ -242,7 +247,11 @@ func update(dt,live):
  for it in targets:
   if it.hot>.0:
    it.hot=maxf(0.,it.hot-dt*7.6)
-   for obj in it.pieces:obj.set_instance_shader_parameter("heat",it.hot)
+   if it.skin:it.skin.set_instance_shader_parameter("heat",it.hot)
+  if it.skin and !it.active and it.skin.visible:
+   it.breakup+=dt
+   it.skin.set_instance_shader_parameter("breakup",it.breakup)
+   if it.breakup>.60:it.skin.visible=false
  if live:since+=dt
  if king and king.active:phase_time+=dt
  for it in shrines:
@@ -294,6 +303,7 @@ func bird(v,dt,live):
  var size=1.224 if !duel else 3.59
  if !duel and length>91.:
   v.node.visible=false
+  if v.pounce>.0:charges.erase(v)
   v.pounce=.0
   v.lock.visible=false
   v.wait=1.3
@@ -445,9 +455,11 @@ func strike(v,amount,pos):
  if !v.active:return
  v.hot=1.
  v.hp=maxi(0,v.hp-amount)
- for obj in v.pieces:
-  obj.set_instance_shader_parameter("heat",.78)
-  obj.set_instance_shader_parameter("fracture",1.-float(v.hp)/v.max_hp)
+ if v.skin:
+  v.skin.set_instance_shader_parameter("heat",.78)
+  v.skin.set_instance_shader_parameter("fracture",1.-float(v.hp)/v.max_hp)
+  if v.hp<=0:
+   v.skin.set_instance_shader_parameter("impulse",v.node.transform.affine_inverse()*pos)
  if v.kind=="king" and (v.max_hp-v.hp)%8<amount:
   v.retreat=1.
   g.sound.play("cry",.49,.74)
@@ -458,7 +470,7 @@ func strike(v,amount,pos):
  g.target=null
  g.reward(216,13)
  g.pack.mist_burst(pos,12,1.17)
- effects.burst(pos,"red",17)
+ effects.burst(pos,"frost" if v.kind in ["ice","seal"] else "red",17)
  g.sound.play("break",.62,.93 if v.kind=="raven" else 1.09)
  match v.kind:
   "seal":
@@ -483,5 +495,5 @@ func strike(v,amount,pos):
    v.block.enabled=false
    for i in 6:
     var p=v.node.position+v.node.basis.x*((i/5.-.5)*v.length)+UP*.69
-    effects.burst(p,"red",4)
+    effects.burst(p,"frost",4)
     g.pack.mist_burst(p,5,1.194)
