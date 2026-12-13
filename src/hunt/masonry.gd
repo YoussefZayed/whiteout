@@ -28,6 +28,10 @@ class Section:
  var dim=PackedVector2Array()
  var dye=PackedColorArray()
  var ids=PackedInt32Array()
+ var skyline=PackedInt32Array()
+ var street=PackedInt32Array()
+ var mass=PackedVector3Array()
+ var silhouettes=PackedInt32Array()
  func add(a:Vector3,b:Vector3,c:Vector3,d:Vector3,paint:Color,start=.0,end=1.,cloth=false):
   var n=(d-a).cross(b-a).normalized()
   if n.length_squared()<.5:n=(d-c).cross(b-c).normalized()
@@ -47,10 +51,29 @@ class Section:
    norm.append(n)
    dim.append(size)
    dye.append(paint)
-  ids.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
+  var pair=PackedInt32Array([base,base+1,base+2,base,base+2,base+3])
+  ids.append_array(pair)
+  # Each range shares the same vertex buffer. Keep luminous paper,
+  # windows and rooflines at a distance and drop the fine metalwork.
+  var emissive=roundi(paint.r*16.) in [6,9,12,16]
+  if !cloth and (emissive or minf(w,h)>.088 or maxf(w,h)>1.66):
+   street.append_array(pair)
+   if emissive or minf(w,h)>.192 or maxf(w,h)>4.65:skyline.append_array(pair)
+  # A window latch needs its highlights, but rasterizing it in every
+  # shadow cascade costs more than its sub-pixel shadow contributes.
+  if !cloth and (minf(w,h)>.26 or (minf(w,h)>.115 and maxf(w,h)>2.)):
+   base=mass.size()
+   mass.append(a)
+   mass.append(b)
+   mass.append(c)
+   mass.append(d)
+   silhouettes.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
  func bake(m,world,mat,cloth=false,close=false):
   if pos.is_empty():return
-  var mesh=m.mesh(pos,norm,uv,ids,mat,dye,dim)
+  var lods={}
+  if street.size()>0 and street.size()<ids.size():lods[.059]=street
+  if skyline.size()>0 and skyline.size()<street.size():lods[.128]=skyline
+  var mesh=m.mesh(pos,norm,uv,ids,mat,dye,dim,lods)
   var batch=m.put(world,mesh)
   if cloth:batch.extra_cull_margin=4.8
   batch.visibility_range_end=390. if !cloth else 235.
@@ -58,6 +81,19 @@ class Section:
    batch.visibility_range_end=105.
    batch.visibility_range_end_margin=8.
    batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  elif !cloth:
+   batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+   if !mass.is_empty():
+    # Keep the full material and engraving in the view pass. The
+    # directional light only needs a tightly packed position stream.
+    var streams=[]
+    streams.resize(Mesh.ARRAY_MAX)
+    streams[Mesh.ARRAY_VERTEX]=mass
+    streams[Mesh.ARRAY_INDEX]=silhouettes
+    var proxy=ArrayMesh.new()
+    proxy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,streams)
+    var caster=m.put(world,proxy)
+    caster.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 var world
 var terrain
@@ -126,7 +162,9 @@ func beam(a:Vector3,b:Vector3,width:float,depth:float,mat:int,shade=1.):
 func batch(key,t):
  if !visuals:return
  var loc=t.origin
- var span=43. if key.begins_with("thicket") or key.begins_with("rock") else 71.
+ var span=43. if key.begins_with("thicket") or key=="pebble" else 71.
+ if key=="far":span=179.
+ if key in ["crag2","crag3","serac2","serac3"] and loc.y< -10.:span=110.
  var tile=Vector2i(floori(loc.x/span),floori(loc.z/span))
  if !greens.has(tile):greens[tile]={}
  if !greens[tile].has(key):greens[tile][key]=[]
@@ -179,7 +217,7 @@ func tree(at:Vector2,size:float,solid=true):
  for j in 3:
   var dir=along(j*2.1)
   var rock=Vector3(.46,.28,.41)*size*rng.randf_range(.63,1.)
-  batch("rock"+str((j+k)%4),Transform3D(basis(j*1.24).scaled(rock),site+dir*.4*size+UP*.14))
+  batch("pebble",Transform3D(basis(j*1.24).scaled(rock),site+dir*.4*size+UP*.14))
 func roof(p:Vector3,w:float,l:float,h:float,a:float,steep:float=1.):
  # Layered flared eaves with separate copper and snow profiles.
  if !visuals:return
@@ -261,10 +299,10 @@ func finish():
    var distant=key=="far"
    var twig=key.begins_with("thicket")
    var ridge_line=key in ["crag2","crag3","serac2","serac3"] and set[key][0].origin.y< -10.
-   var group=m.batch(world,key,set[key],!distant and !ridge_line and !twig)
+   var group=m.batch(world,key,set[key],!distant and !ridge_line and !twig and key!="pebble")
    group.visibility_range_end=545. if distant else 278. if key.begins_with("pine") else 402.
-   if twig or key.begins_with("rock"):
-    group.visibility_range_end=87. if twig else 132.
+   if twig or key=="pebble":
+    group.visibility_range_end=77. if twig else 99.
     group.visibility_range_end_margin=7.
  greens.clear()
  if !flares.is_empty():

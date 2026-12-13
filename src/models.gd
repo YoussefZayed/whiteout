@@ -55,6 +55,7 @@ func _init():
   cache["pine"+str(j)]=pine(j)
   cache["rock"+str(j)]=rock(j)
  cache["far"]=pine(4)
+ cache["pebble"]=rock(2,9,6)
  var log_mesh=CylinderMesh.new()
  log_mesh.top_radius=.028
  log_mesh.bottom_radius=.29
@@ -63,7 +64,7 @@ func _init():
  log_mesh.material=bark
  cache.log=log_mesh
 
-func mesh(v,n,uv,idx,mat,c=null,skin=null):
+func mesh(v,n,uv,idx,mat,c=null,skin=null,lods={}):
  var arrays=[]
  arrays.resize(Mesh.ARRAY_MAX)
  arrays[Mesh.ARRAY_VERTEX]=v
@@ -73,7 +74,7 @@ func mesh(v,n,uv,idx,mat,c=null,skin=null):
  if c!=null:arrays[Mesh.ARRAY_COLOR]=c
  arrays[Mesh.ARRAY_INDEX]=idx
  var m=ArrayMesh.new()
- m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+ m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],lods)
  m.surface_set_material(0,mat)
  return m
 
@@ -133,12 +134,12 @@ func pine(index):
     ids.append_array(PackedInt32Array([b-2,b,b-1,b-1,b,b+1]))
  return mesh(v,n,uv,ids,far_leaf if index==4 else leaf,colors)
 
-func rock(index):
+func rock(index,meridians=18,parallels=11):
  var sphere=SphereMesh.new()
  sphere.radius=1.
  sphere.height=2.
- sphere.radial_segments=18
- sphere.rings=11
+ sphere.radial_segments=meridians
+ sphere.rings=parallels
  var arr=sphere.get_mesh_arrays()
  var v=arr[Mesh.ARRAY_VERTEX]
  var n=arr[Mesh.ARRAY_NORMAL]

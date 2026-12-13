@@ -268,14 +268,17 @@ func apply_graphics():
  vp.scaling_3d_scale=frames.scale
  var temporal=native_renderer and grade>=2 and frames.scale<.99
  vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR2 if temporal else Viewport.SCALING_3D_MODE_BILINEAR
+ vp.mesh_lod_threshold=[2.8,2.1,1.45,1.][grade]
  if shutter:shutter.enabled=grade>=2
  if native_renderer:
   env.ssao_enabled=grade>=2
   vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if grade>0 and !temporal else Viewport.SCREEN_SPACE_AA_DISABLED
  env.glow_enabled=(native_renderer and grade>=1) or grade==3
  sun.shadow_enabled=(native_renderer and grade>=1) or grade>=2
- sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if grade==3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
- sun.directional_shadow_max_distance=[38.,53.,76.,123.][grade]
+ var cascades=native_renderer and grade==3
+ sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if cascades else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+ sun.directional_shadow_split_1=.1 if cascades else .238
+ sun.directional_shadow_max_distance=[38.,53.,76.,123. if cascades else 97.][grade]
  if sun.shadow_enabled:
   var pixels=([1024,2048,4096,8192] if native_renderer else [1024,1536,2048,4096])[grade]
   RenderingServer.directional_shadow_atlas_set_size(pixels,false)
