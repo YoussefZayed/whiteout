@@ -266,11 +266,12 @@ func apply_graphics():
  var grade=frames.level
  frames.scale=frames.resolution(get_window().size,native_renderer)
  vp.scaling_3d_scale=frames.scale
- vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if frames.scale<.99 and native_renderer else Viewport.SCALING_3D_MODE_BILINEAR
+ var temporal=native_renderer and grade>=2 and frames.scale<.99
+ vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR2 if temporal else Viewport.SCALING_3D_MODE_BILINEAR
  if shutter:shutter.enabled=grade>=2
  if native_renderer:
   env.ssao_enabled=grade>=2
-  vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if grade>0 else Viewport.SCREEN_SPACE_AA_DISABLED
+  vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if grade>0 and !temporal else Viewport.SCREEN_SPACE_AA_DISABLED
  env.glow_enabled=(native_renderer and grade>=1) or grade==3
  sun.shadow_enabled=(native_renderer and grade>=1) or grade>=2
  sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if grade==3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -299,7 +300,7 @@ func monitor():
  var visible=live or stage<0
  if frames.tick(visible,state=="run"):apply_graphics()
 func prepare_render():
- if stage<0 or !(web or test.has("preflight")):return
+ if stage<0 or !((!native_renderer and test.is_empty()) or web or test.has("preflight")):return
  if DisplayServer.get_name()=="headless":return
  warmup=preload("res://src/warmup.gd").new()
  warmup.prepare(self)
@@ -322,6 +323,8 @@ func lens(exposure:float,focus:float,iris:float,charge:float):
  post.set_shader_parameter("previous_view",Projection(relative))
  post.set_shader_parameter("lens",Vector3(exposure,maxf(.21,focus),iris))
 func switch(mode):
+ if mode=="ready":frames.start_attempt()
+ if mode in ["run","ready"]:frames.last=0
  state=mode
  ui.focus=0
  ui.buttons.clear()
@@ -355,10 +358,13 @@ func choose_entry(dir):
  ui.queue_redraw()
 func load_level(which):
  save_free()
- frames.reset_window(.46)
  if course:
   remove_child(course)
   course.queue_free()
+  course=null
+ if which>=0:
+  if frames.enter_course():apply_graphics()
+ else:frames.reset_window(.46)
  endless=which==5
  hunt=null
  if which>=6:
@@ -505,6 +511,7 @@ func _notification(what):
  if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():shutdown()
  if test.is_empty() and what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_FOCUS_OUT]:
   var background=what==NOTIFICATION_APPLICATION_FOCUS_OUT
+  frames.reset_window()
   if web:AudioServer.set_bus_mute(0,background)
   if background and state in ["run","ready"]:pause_game()
 func pause_game():

@@ -128,11 +128,15 @@ func _draw():
   var msg=f.notice
   if f.stats:
    msg="%d FPS   /   %d ms peak   /   %s   %d%%"%[f.fps,f.worst,f.label(),roundi(f.scale*100.)]
-  var w=FONT.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+38.
+  var history=""
+  if f.stats and f.run_peak and game.stage>=0 and game.state in ["run","pause","lost","won"]:
+   history="Run peak %d ms   /   %d frames ≥ 50 ms"%[f.run_peak,f.long_frames]
+  var w=maxf(FONT.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x,FONT.get_string_size(history,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)+38.
   var x=right-w-33.
-  var y=top+164. if game.state=="run" else top+32.
-  box(x,y,w,45,INK)
+  var y=top+190. if game.state=="run" else top+32.
+  box(x,y,w,45 if history.is_empty() else 72,INK)
   text(msg,x+19,y+29,19,MILK)
+  if !history.is_empty():text(history,x+19,y+55,17,MUTE)
 func shade(end):
  draw_texture_rect(veil,Rect2(left,top,end-left,sz.y),false)
 func menu():

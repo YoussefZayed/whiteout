@@ -24,10 +24,13 @@ var slow=0
 var stable=0
 var fps=0
 var worst=0
+var run_peak=0
+var long_frames=0
 var shifts=0
 var scale=1.
 var resized=.0
 var retries=0
+var recovery=false
 
 func choose(preset):
  mode=preset
@@ -35,6 +38,7 @@ func choose(preset):
  if mode not in [PERFORMANCE,LOW]:previous=mode
  shifts=0
  retries=0
+ recovery=false
  reset_window()
 
 func reset_window(hold=.35):
@@ -45,6 +49,10 @@ func reset_window(hold=.35):
  seconds=.0
  slow=0
  stable=0
+
+func start_attempt():
+ run_peak=0
+ long_frames=0
 
 func label()->String:
  return "Auto  /  "+LEVELS[level] if mode==AUTO else MODES[mode]
@@ -58,10 +66,22 @@ func resolution(size:Vector2i,forward:bool)->float:
  var count=maxi(1,size.x*size.y)
  return clampf(minf(factor,sqrt(budget/count)),.25,1.)
 
+func enter_course()->bool:
+ # Reallocating the backbuffer and activating new shader variants is
+ # expensive. Only try raising quality behind a course loading screen.
+ reset_window(.46)
+ if mode!=AUTO or !recovery or level>=3 or retries>0:return false
+ recovery=false
+ retries+=1
+ level+=1
+ shifts+=1
+ return true
+
 func measure(delta:float,playing:bool)->bool:
- if delta<=.0 or delta>.66:
-  reset_window(.11)
-  return false
+ if delta<=.0:return false
+ if playing:
+  run_peak=maxi(run_peak,roundi(delta*1000.))
+  if delta>=.05:long_frames+=1
  if warmup>.0:
   warmup-=delta
   return false
@@ -78,15 +98,12 @@ func measure(delta:float,playing:bool)->bool:
  if mode!=AUTO:return false
  slow=slow+1 if rate<50. else 0
  stable=stable+1 if playing and rate>57. else 0
+ if slow:recovery=false
  var was=level
  if rate<19.:level=0 if level<=1 else 1
  elif rate<32.:level=maxi(0,level-1)
  elif slow>=2:level=maxi(0,level-1)
- elif level<3 and stable>=20 and retries<1:
-  # Probe once after 14+ good seconds. A vsync-limited game has no way
-  # to tell how much headroom remains, so avoid indefinite oscillation.
-  level+=1
-  retries+=1
+ elif level<3 and stable>=20 and retries<1:recovery=true
  if was==level:return false
  shifts+=1
  reset_window(.46)
