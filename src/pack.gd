@@ -163,6 +163,15 @@ func _init(bank,level,open_country=false):
  for band in groups:
   var batch=m.batch(herd_node,"stagfar",groups[band][0],true,groups[band][1])
   herds.append([batch,band.x*40.-160.,band.y*36.-6.])
+func budget(grade:int):
+ if simulated:return
+ snow.visible_instance_count=[630,1580,3200,4530][grade]
+ for j in range(1,wolves.size()):
+  wolves[j].mesh=m.cache.wolfrun if j<[2,4,6,8][grade] else m.cache.wolffar
+ for group in herds:
+  var row=group[0].multimesh
+  row.visible_instance_count=ceili(row.instance_count*[.16,.37,.73,1.][grade])
+ if world.get("hero"):world.hero.mesh=m.cache.wolfrun if grade==0 else m.cache.wolfhero
 func weather_in_town(dt,t,body,shade,wind):
  track_phase=phase
  phase+=dt*minf(4.22,minf(body.v.length()*.231,2.78+body.v.length()*.031))
@@ -400,7 +409,7 @@ func tick(dt,s,t,speed,threat,shade,player,altitude,ridge,flight):
   wolf.set_instance_shader_parameter("glance",gaze)
   if j==0:
    wolf.set_instance_shader_parameter("spirit",salutation)
-   wolf.mesh=m.cache.wolfhero if close>.05 and ahead<4.6 else m.cache.wolfrun
+   wolf.mesh=m.cache.wolfhero if m.level>=2 and close>.05 and ahead<4.6 else m.cache.wolfrun
   var beat=int(floor((gait-.053)*4.))
   var planted=beat!=int(floor((gait-phase_delta*rhythm-.053)*4.))
   if planted and y<.18 and !world.pit(dist):
@@ -471,7 +480,7 @@ func dust(dt):
   var part=powder[j]
   part[1]+=dt
   if part[1]>.67:powder.remove_at(j)
- spray.visible_instance_count=mini(SPARKS,powder.size())
+ spray.visible_instance_count=mini([25,56,99,SPARKS][m.level],powder.size())
  for j in spray.visible_instance_count:
   var p=powder[j]
   var a=p[1]
@@ -481,7 +490,7 @@ func dust(dt):
   var part=gleam[j]
   part[2]+=dt
   if part[2]>.539:gleam.remove_at(j)
- snow_glints.visible_instance_count=mini(860,gleam.size())
+ snow_glints.visible_instance_count=mini([62,162,440,860][m.level],gleam.size())
  for j in snow_glints.visible_instance_count:
   var p=gleam[j]
   var a=p[2]

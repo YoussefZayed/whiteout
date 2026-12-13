@@ -16,6 +16,7 @@ uniform float twilight;
 uniform float stage_night;
 uniform float heat;
 uniform bool ultra=true;
+uniform int grade=3;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 #include "res://shaders/web_lens.gdshaderinc"
 #endif
@@ -52,7 +53,7 @@ void fragment(){
 #endif
  // The muzzle sits well inside the minimum focus distance. Gather
  // overlapping circles of confusion to soften its silhouette against snow.
- if(uv.y>.689 && abs(p.x)<.357){
+ if(grade>0 && uv.y>.689 && abs(p.x)<.357){
   float nearField=smoothstep(.056,.142,z);
   vec2 border=vec2(.013/aspect.x,.014);
   float other=textureLod(depth,uv+vec2(0.,border.y),0.).r;
@@ -62,8 +63,9 @@ void fragment(){
    vec3 nearSum=vec3(0.);
    float total=.0;
    vec2 dir=vec2(cos(j*6.283),sin(j*6.283));
-   for(int i=0;i<18;i++){
-    float len=sqrt((float(i)+j)/18.);
+   int gather=grade==3?18:(grade==2?10:5);
+   for(int i=0;i<gather;i++){
+    float len=sqrt((float(i)+j)/float(gather));
     vec2 tap=uv+dir*len*border*1.55;
     dir=mat2(vec2(-.737369,.67549),vec2(-.67549,-.737369))*dir;
     vec3 sample_col=textureLod(screen,tap,0.).rgb;
@@ -71,7 +73,7 @@ void fragment(){
     nearSum+=sample_col*valid;
     total+=valid;
    }
-   col=mix(col,nearSum/max(1.,total),.89*min(1.,total/16.));
+   col=mix(col,nearSum/max(1.,total),.89*min(1.,total/(float(gather)*.89)));
   }
  }
  float fog=(1.-exp(-dist*veil))*step(.0000001,z);
@@ -84,16 +86,20 @@ void fragment(){
  }
  vec3 haze=air+sunlight*.35*exp(-radius*4.7);
  col=mix(col,haze,fog);
- if(radius<1.64&&light>.014){
+ if(radius<1.64&&light>.014&&grade>0){
   float shafts=0.;
   float visible=0.;
-  for(int i=0;i<8;i++){
-   float a=6.2831853*float(i)/8.;
+  int probes=grade==3?8:(grade==2?4:1);
+  for(int i=0;i<probes;i++){
+   float a=6.2831853*float(i)/float(probes);
    visible+=sky_at(sunpos+vec2(cos(a),sin(a))*.009/aspect);
   }
-  visible*=.125;
+  visible/=float(probes);
   if(ultra){
    int taps=VIEWPORT_SIZE.y>1500.?16:28;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+   taps=VIEWPORT_SIZE.y>1500.?9:14;
+#endif
    for(int i=0;i<taps;i++){
     float a=(float(i)+j)/float(taps);
     vec2 tap=uv+s*(1.-pow(1.-a,1.58))*.985;

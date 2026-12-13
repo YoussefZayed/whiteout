@@ -324,11 +324,11 @@ func display(s,t):
    it.node.scale=Vector3.ONE*(1.491 if it.hp>1 else 1.323)
    var glow=1.-smoothstep(13.,48.,d)
    it.node.set_instance_shader_parameter("charge",glow)
-   if d<43. and d>1.:
+   if !m.compatibility and d<43. and d>1.:
     point_light.visible=true
     point_light.position=it.node.position-Vector3.UP*1.32
     point_light.light_energy=1.38+2.11*glow
-  elif it.type=="wall" and d<52.:
+  elif !m.compatibility and it.type=="wall" and d<52.:
    point_light.visible=true
    point_light.position=it.node.position+it.node.basis*Vector3(.0,1.85,2.21)
    point_light.light_energy=4.67

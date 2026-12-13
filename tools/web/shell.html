@@ -31,7 +31,7 @@
     <b>RUN WITH THE PACK</b><h1>WHITEOUT</h1>
     <div id="track"><div id="fill"></div></div>
     <p id="status" role="status">Preparing the mountains…</p>
-    <small>Keyboard and mouse required &nbsp; · &nbsp; Esc to pause</small>
+    <small>Keyboard and mouse &nbsp; · &nbsp; Esc to pause &nbsp; · &nbsp; P for performance &nbsp; · &nbsp; V for FPS</small>
     <button id="retry" hidden onclick="location.reload()">Reload</button>
   </section></div>
   <noscript>Enable JavaScript to play Whiteout.</noscript>
@@ -40,6 +40,12 @@
   (async function () {
     const config = /* WHITEOUT_CONFIG */;
     const files = /* WHITEOUT_PARTS */;
+    const search = new URLSearchParams(location.search);
+    const quality = search.get('quality');
+    const args = [];
+    if (['auto', 'ultra', 'balanced', 'performance', 'low'].includes(quality)) args.push('quality=' + quality);
+    if (search.has('fps')) args.push('fps');
+    if (args.length) config.args.push('--', ...args);
     const status = document.getElementById('status');
     const nativeFetch = window.fetch.bind(window);
     const size = Object.values(files).flat().reduce((a, p) => a + p[1], 0);
@@ -54,7 +60,9 @@
         'Loading ' + (count/1e6).toFixed(1) + ' of ' + (size/1e6).toFixed(1) + ' MB';
     }
     async function download([name, length, decoded]) {
-      const res = await nativeFetch(name);
+      // Every chunk URL includes its SHA-256 prefix. Only the small manifest
+      // and shell have to be revalidated after a release.
+      const res = await nativeFetch(name, {cache:'force-cache'});
       if (!res.ok) throw new Error('Download failed (' + res.status + ')');
       const reader = res.body.getReader();
       const parts = [];

@@ -3,6 +3,7 @@ var tracks={}
 var effects={}
 var current
 var muted=DisplayServer.get_name()=="headless"
+var web_audio=OS.has_feature("web")
 var master=.71
 var music=.59
 var rng=RandomNumberGenerator.new()
@@ -34,21 +35,28 @@ func _ready():
  reflections.dry=1.
  reflections.wet=.037
  reflections.predelay_msec=37.
- AudioServer.add_bus_effect(bus,reflections)
+ if !web_audio:AudioServer.add_bus_effect(bus,reflections)
  for key in SCORES+BEDS+VOICES:
   var player=AudioStreamPlayer.new()
-  if OS.has_feature("web"):player.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
   var stream=load("res://sound/"+key+".ogg")
+  if key in SCORES or key in BEDS:stream.loop=true
+  if web_audio:
+   # Keep long synchronized music stems streamed. Decode short cues and
+   # ambient loops once so the first shot, smash, or call never has to.
+   if key in SCORES:player.playback_type=AudioServer.PLAYBACK_TYPE_STREAM
+   else:
+    player.playback_type=AudioServer.PLAYBACK_TYPE_SAMPLE
+    if !AudioServer.is_stream_registered_as_sample(stream):
+     AudioServer.register_stream_as_sample(stream)
   player.stream=stream
   add_child(player)
   if key in SCORES or key in BEDS:
    tracks[key]=player
    player.volume_db=-76.
-   stream.loop=true
    if key in BEDS:player.play()
   else:
    effects[key]=player
-   player.bus="Valley"
+   if !web_audio:player.bus="Valley"
    player.max_polyphony=6 if key in ["shot","light","paw"] else 3
 func track(name):
  if muted or current==name:return
@@ -61,7 +69,7 @@ func track(name):
 func play(key,volume=.6,pitch=1.):
  if muted or master<.001:return
  var p=effects[key]
- p.volume_db=linear_to_db(volume*master*.79)
+ p.volume_db=linear_to_db(volume*master*(.66 if web_audio else .79))
  p.pitch_scale=pitch*rng.randf_range(.973,1.026)
  p.play()
 func brush(side,intensity):
@@ -104,7 +112,7 @@ func mix_game(g,dt):
  if current!="summit":keys.append(current+"_flow")
  var slip=1.-exp(-dt*6.3)
  var inside=g.cave_fill if live else .0
- reflections.wet=lerpf(reflections.wet,.037+.302*inside+.103*falling,slip)
+ if !web_audio:reflections.wet=lerpf(reflections.wet,.037+.302*inside+.103*falling,slip)
  var tone=.815+.185*scale_time
  tempo=lerpf(tempo,tone,slip)
  for k in keys:

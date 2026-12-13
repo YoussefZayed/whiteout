@@ -1,5 +1,9 @@
 extends Node3D
 var web=OS.has_feature("web")
+const Pacer=preload("res://src/frame_pacing.gd")
+var frames=Pacer.new()
+var quality_link=false
+var warmup
 var native_renderer=false
 var had_pointer=false
 var models
@@ -22,6 +26,7 @@ func _ready():
  var we=WorldEnvironment.new()
  we.environment=env
  native_renderer=RenderingServer.has_method("get_rendering_device") and RenderingServer.call("get_rendering_device")!=null
+ models.compatibility=!native_renderer
  if native_renderer:
   shutter=load("res://src/shutter.gd").new()
   we.compositor=ClassDB.instantiate("Compositor")
@@ -95,9 +100,22 @@ func _ready():
  motion=prefs.get_value("options","motion",1.)
  hud_mode=prefs.get_value("options","display",0)
  head_steering=prefs.get_value("options","steering",true)
- quality=clampi(prefs.get_value("options","quality",2),0,2)
+ quality=clampi(prefs.get_value("options","quality",Pacer.ULTRA),0,4)
+ if web or test.has("webtest"):
+  # Prior web saves wrote Ultra for everybody, including untouched settings.
+  # Preserve explicit choices from the current settings screen.
+  if quality==Pacer.ULTRA and !prefs.get_value("options","graphics_chosen",false):quality=Pacer.AUTO
+  for arg in OS.get_cmdline_user_args():
+   if arg.begins_with("quality="):
+    var preset=Pacer.MODES.find(arg.trim_prefix("quality=").capitalize())
+    if preset>=0:
+     quality_link=true
+     quality=preset
+   if arg=="fps":frames.stats=true
+ frames.choose(quality)
  assist=prefs.get_value("options","assist",false)
  apply_graphics()
+ get_window().size_changed.connect(func():frames.resized=.24)
  ui=preload("res://src/hud.gd").new()
  ui.game=self
  add_child(ui)
@@ -233,20 +251,66 @@ func save_game():
  prefs.set_value("options","motion",motion)
  prefs.set_value("options","display",hud_mode)
  prefs.set_value("options","steering",head_steering)
- prefs.set_value("options","quality",quality)
+ if !quality_link:prefs.set_value("options","quality",quality)
  prefs.set_value("options","assist",assist)
  prefs.set_value("options","fullscreen",get_window().mode!=Window.MODE_WINDOWED)
  prefs.save("user://pack.cfg")
+func choose_graphics(index:int):
+ quality_link=false
+ quality=posmod(index,Pacer.MODES.size())
+ frames.choose(quality)
+ prefs.set_value("options","graphics_chosen",true)
+ apply_graphics()
 func apply_graphics():
  var vp=get_viewport()
- vp.scaling_3d_scale=([.68,.84,1.] if native_renderer else [.67,.86,1.])[quality]
- vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if quality<2 and native_renderer else Viewport.SCALING_3D_MODE_BILINEAR
- if shutter:shutter.enabled=quality>0
- if native_renderer:env.ssao_enabled=quality>0
- env.glow_enabled=native_renderer or quality>1
- sun.shadow_enabled=native_renderer or quality>0
- sun.directional_shadow_max_distance=[56.,88.,123.][quality]
- post.set_shader_parameter("ultra",quality>0 if native_renderer else quality>1)
+ var grade=frames.level
+ frames.scale=frames.resolution(get_window().size,native_renderer)
+ vp.scaling_3d_scale=frames.scale
+ vp.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if frames.scale<.99 and native_renderer else Viewport.SCALING_3D_MODE_BILINEAR
+ if shutter:shutter.enabled=grade>=2
+ if native_renderer:
+  env.ssao_enabled=grade>=2
+  vp.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if grade>0 else Viewport.SCREEN_SPACE_AA_DISABLED
+ env.glow_enabled=(native_renderer and grade>=1) or grade==3
+ sun.shadow_enabled=(native_renderer and grade>=1) or grade>=2
+ sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if grade==3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+ sun.directional_shadow_max_distance=[38.,53.,76.,123.][grade]
+ if sun.shadow_enabled:
+  var pixels=([1024,2048,4096,8192] if native_renderer else [1024,1536,2048,4096])[grade]
+  RenderingServer.directional_shadow_atlas_set_size(pixels,false)
+ post.set_shader_parameter("ultra",grade>=2 if native_renderer else grade==3)
+ post.set_shader_parameter("grade",grade)
+ models.level=grade
+ if is_instance_valid(course):budget_scene()
+func budget_scene():
+ if !course or DisplayServer.get_name()=="headless":return
+ var grade=frames.level
+ # Only visit the batches when changing presets or loading a new stage.
+ for node in course.find_children("*","GeometryInstance3D",true,false):
+  if !node.has_meta("reach"):
+   if node.visibility_range_end<=.0:continue
+   node.set_meta("reach",node.visibility_range_end)
+  var end=node.get_meta("reach")
+  var minimum=65. if end>120. else 36.
+  node.visibility_range_end=clampf(end*[.43,.61,.87,1.][grade],minimum,end)
+ if pack:pack.budget(grade)
+func monitor():
+ var live=state in ["run","ready"]
+ var visible=live or stage<0
+ if frames.tick(visible,state=="run"):apply_graphics()
+func prepare_render():
+ if stage<0 or !(web or test.has("preflight")):return
+ if DisplayServer.get_name()=="headless":return
+ warmup=preload("res://src/warmup.gd").new()
+ warmup.prepare(self)
+ ui.queue_redraw()
+func warmed()->bool:
+ if !warmup:return true
+ if !warmup.advance():return false
+ warmup=null
+ ready_delay=.12
+ frames.reset_window(.31)
+ return true
 func lens(exposure:float,focus:float,iris:float,charge:float):
  if shutter:
   shutter.values=Vector4(exposure,focus,iris,charge)
@@ -291,6 +355,7 @@ func choose_entry(dir):
  ui.queue_redraw()
 func load_level(which):
  save_free()
+ frames.reset_window(.46)
  if course:
   remove_child(course)
   course.queue_free()
@@ -306,6 +371,8 @@ func load_level(which):
   course=hunt
   add_child(course)
   hunt.build(self)
+  budget_scene()
+  prepare_render()
   return
  tier=4 if endless else which
  stage=0 if endless else which
@@ -348,6 +415,8 @@ func load_level(which):
   sound.track("chase" if stage<3 or test.has("reel") else "eclipse")
   switch("ready")
  update_view(.016,true)
+ budget_scene()
+ prepare_render()
 func retry():
  if hunt:
   hunt.begin(false)
@@ -445,7 +514,19 @@ func pause_game():
 func _input(ev):
  if not ui:return
  if frozen:return
+ if warmup:return
  if ev is InputEventKey and ev.pressed and !ev.echo:
+  if ev.keycode==KEY_V:
+   frames.stats=!frames.stats
+   ui.queue_redraw()
+   return
+  if ev.keycode==KEY_P:
+   choose_graphics(frames.previous if quality in [Pacer.PERFORMANCE,Pacer.LOW] else Pacer.PERFORMANCE)
+   save_game()
+   frames.notice="GRAPHICS    /    "+frames.label().to_upper()
+   frames.notice_age=2.3
+   ui.queue_redraw()
+   return
   if ev.keycode==KEY_F11:
    toggle_full()
    save_game()
@@ -573,6 +654,10 @@ func complete():
  sound.play("howl",.32)
  switch("won")
 func _process(delta):
+ if warmup and !warmed():
+  ui.queue_redraw()
+  return
+ if test.is_empty() or test.has("webtest"):monitor()
  var dt=minf(.052,delta)
  clock+=dt
  ready_delay-=dt
@@ -1523,7 +1608,7 @@ func update_view(dt,snap=false):
  var shade=(1.-wood*.59)*(.081+.919*dawn)
  var mist=air.lerp(Vector3(.032,.065,.158),wood*.87).lerp(Vector3(.019,.051,.137),1.-dawn)
  mist=mist.lerp(Vector3(.039,.114,.207),cave_fill*.85)
- rim.visible=cave_fill>.01
+ rim.visible=native_renderer and cave_fill>.01
  if rim.visible:
   var t=s-course.distance if endless and s>course.distance-100 else s
   rim.position=course.at(s+9.,.77*sin(t*.154),5.2)

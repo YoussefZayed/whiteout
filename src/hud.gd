@@ -95,6 +95,18 @@ func _draw():
  top=-pad.y
  bottom=1080+pad.y
  draw_set_transform(pad)
+ if game.warmup:
+  # Cache common glyphs before the first cast, hit and score popup.
+  if game.warmup.remaining==3:
+   for px in [16,17,18,19,20,21,22,23,24,26,30,39,51]:
+    text("ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 . / + - %",5,300,px)
+   if game.hunt:town.briefing()
+   else:briefing()
+  box(left,top,sz.x,sz.y,DEEP)
+  emblem(960,480,1.6)
+  face(District.NAMES[game.stage] if game.hunt else "Free run" if game.endless else C.TITLES[game.stage],960,616,54,MILK,1)
+  cap("PREPARING THE COURSE",960,684,GOLD,1)
+  return
  match game.state:
   "menu":menu()
   "levels","pause","guide","options","lost","won":
@@ -111,6 +123,16 @@ func _draw():
    emblem(960,480,1.6)
    face(District.NAMES[game.loading-6] if game.loading>=6 else "Free run" if game.loading==5 else C.TITLES[game.loading] if game.loading>=0 else "Whiteout",960,616,54,MILK,1)
    cap("LOADING",960,684,GOLD,1)
+ var f=game.frames
+ if f.stats or f.notice_age>.0:
+  var msg=f.notice
+  if f.stats:
+   msg="%d FPS   /   %d ms peak   /   %s   %d%%"%[f.fps,f.worst,f.label(),roundi(f.scale*100.)]
+  var w=FONT.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+38.
+  var x=right-w-33.
+  var y=top+164. if game.state=="run" else top+32.
+  box(x,y,w,45,INK)
+  text(msg,x+19,y+29,19,MILK)
 func shade(end):
  draw_texture_rect(veil,Rect2(left,top,end-left,sz.y),false)
 func menu():
@@ -203,7 +225,7 @@ func panel():
   button("flip","Pack Hunt districts",x+341,838,469,73,"I – III")
  elif mode=="options":
   var rows=[
-   ["Graphics",["Performance","Balanced","Ultra"][game.quality]],
+   ["Graphics",game.frames.label()],
    ["Camera motion",["Minimal","Reduced","Full"][roundi(game.motion*2)]],
    ["Mouse sensitivity","%d%%"%roundi(game.sensitivity*100.)],
    ["Master volume","%d%%"%roundi(game.sound.master*100.)],
@@ -214,7 +236,7 @@ func panel():
    ["Chase steering","Turn and aim" if game.head_steering else "Aim only"]]
   for j in rows.size():
    button("opt_"+str(j),rows[j][0],x,311+j*59,806,59,"<    "+rows[j][1]+"    >")
-  text("Assist helps aim and softens hits. One star maximum.",x,882,20,MUTE)
+  text("P    Performance mode        V    Frame rate" if focus!=5 else "Assist helps aim and softens hits. One star maximum.",x,882,20,MUTE)
   button("back","Back",x,900,316)
  elif mode=="pause":
   cap("%.2f KM    /    %s    /    %d PTS"%[game.usage_distance()*.001,format_time(game.elapsed),game.score],x,371,MUTE)
@@ -491,8 +513,7 @@ func select(act,dir=1):
  elif act.begins_with("opt_"):
   match int(act[-1]):
    0:
-    g.quality=posmod(g.quality+dir,3)
-    g.apply_graphics()
+    g.choose_graphics(g.quality+dir)
    1:g.motion=posmod(roundi(g.motion*2)+dir,3)*.5
    2:g.sensitivity=.3+posmod(roundi(g.sensitivity*10.)-3+dir,19)*.1
    3:g.sound.master=posmod(roundi(g.sound.master*10)+dir,11)*.1

@@ -5,6 +5,10 @@ func run(g):
  var start=Time.get_ticks_msec()
  g.load_level(6+stage)
  var h=g.hunt
+ while g.warmup:
+  await tree.process_frame
+  g.warmed()
+  g.ui.queue_redraw()
  print("HUNT ",stage,"  shapes ",h.map.shapes.size(),"  load ms ",Time.get_ticks_msec()-start)
  if g.test.has("budget"):geometry_budget(g)
  if g.test.has("systems"):

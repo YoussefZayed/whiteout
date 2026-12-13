@@ -1,5 +1,7 @@
 extends RefCounted
 var cache={}
+var level=3
+var compatibility=false
 var grain=preload("res://art/surface.png")
 var stone
 var bark

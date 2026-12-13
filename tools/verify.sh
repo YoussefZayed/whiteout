@@ -22,6 +22,7 @@ for stage in {0..5}; do
   if grep -Eq 'ERROR|BAD CHECKPOINT' <<<"$results"; then exit 1; fi
 done
 "$engine" --headless --script tools/footing.gd
+"$engine" --headless --script tools/pacing.gd
 systems=$("$engine" --headless -- huntcheck 0 "$rate" systems 2>&1)
 printf '%s\n' "$systems"
 grep -Eq '^PACK CHECKS [0-9]+ passed  0 failed' <<<"$systems"

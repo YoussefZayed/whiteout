@@ -41,8 +41,8 @@ float contact_shadow(vec2 uv,vec2 px,float z,vec2 coeff,float noise){
  return 1.-min(.39,shade*.126)*(1.-smoothstep(34.,67.,z));
 }
 vec3 glass(vec2 uv,vec2 px,float rev,vec4 pos,mat4 proj,mat4 inv,vec3 original,float j,float seed){
+ if(grade<=1)return original;
  vec3 center=edge_filter(uv,px,original);
- if(!ultra)return center;
  float z=-pos.z/max(.00001,pos.w);
  vec4 old=proj*previous_view*pos;
  vec2 shift=vec2(0.);
@@ -55,8 +55,19 @@ vec3 glass(vec2 uv,vec2 px,float rev,vec4 pos,mat4 proj,mat4 inv,vec3 original,f
  float coc=min(.026,max(max(.0,1./z-1.45)*.008,abs(1./z-1./lens.y)*lens.z));
  float width=max(min(extent,cap),coc)/px.y;
  vec3 col=center;
+ if(!ultra){
+  // Four taps only at fast-moving silhouettes. Keep the sense of speed
+  // without the depth gather and local occlusion of the full shutter.
+  if(width>1.2){
+   vec2 tap=shift*.133;
+   vec3 pair=textureLod(screen,uv+tap,0.).rgb+textureLod(screen,uv-tap,0.).rgb;
+   vec3 ends=textureLod(screen,uv+tap*2.68,0.).rgb+textureLod(screen,uv-tap*2.68,0.).rgb;
+   col=mix(center,.28*pair+.22*ends,.68*smoothstep(1.2,6.4,width));
+  }
+  return col;
+ }
  if(width>.65){
-  int taps=clamp(6+int(width*.29),7,16);
+  int taps=clamp(4+int(width*.23),5,12);
   vec3 total=center*1.14;
   float w=1.14;
   vec2 spoke=vec2(cos(j*6.2831853),sin(j*6.2831853));

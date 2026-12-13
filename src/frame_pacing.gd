@@ -1,0 +1,108 @@
+extends RefCounted
+## The menu can run at a completely different speed from the course.
+## Measure wall time, exclude loads and pauses and trim a single outlier
+## per window. One shader compile shouldn't decide a player's graphics.
+const PERFORMANCE=0
+const BALANCED=1
+const ULTRA=2
+const AUTO=3
+const LOW=4
+const MODES=["Performance","Balanced","Ultra","Auto","Low"]
+const LEVELS=["Low","Performance","Balanced","Ultra"]
+var mode=ULTRA
+var level=3
+var previous=AUTO
+var stats=false
+var notice=""
+var notice_age=.0
+var last=0
+var seconds=.0
+var samples=0
+var peak=.0
+var warmup=.0
+var slow=0
+var stable=0
+var fps=0
+var worst=0
+var shifts=0
+var scale=1.
+var resized=.0
+var retries=0
+
+func choose(preset):
+ mode=preset
+ level=[1,2,3,3,0][mode]
+ if mode not in [PERFORMANCE,LOW]:previous=mode
+ shifts=0
+ retries=0
+ reset_window()
+
+func reset_window(hold=.35):
+ last=0
+ peak=.0
+ warmup=hold
+ samples=0
+ seconds=.0
+ slow=0
+ stable=0
+
+func label()->String:
+ return "Auto  /  "+LEVELS[level] if mode==AUTO else MODES[mode]
+
+func resolution(size:Vector2i,forward:bool)->float:
+ if forward and mode!=AUTO:return [.5,.68,.84,1.][level]
+ var factor=[.542,.717,.91,1.][level]
+ if mode==ULTRA:return 1.
+ # Retain native HUD/text. Avoid unexpected 5K rendering on a HiDPI laptop.
+ var budget=[560000.,1070000.,2080000.,3690000.][level]
+ var count=maxi(1,size.x*size.y)
+ return clampf(minf(factor,sqrt(budget/count)),.25,1.)
+
+func measure(delta:float,playing:bool)->bool:
+ if delta<=.0 or delta>.66:
+  reset_window(.11)
+  return false
+ if warmup>.0:
+  warmup-=delta
+  return false
+ seconds+=delta
+ peak=maxf(peak,delta)
+ samples+=1
+ if seconds<.72 or samples<4:return false
+ fps=roundi(samples/seconds)
+ worst=roundi(peak*1000.)
+ var rate=(samples-1)/maxf(.001,seconds-peak)
+ samples=0
+ seconds=.0
+ peak=.0
+ if mode!=AUTO:return false
+ slow=slow+1 if rate<50. else 0
+ stable=stable+1 if playing and rate>57. else 0
+ var was=level
+ if rate<19.:level=0 if level<=1 else 1
+ elif rate<32.:level=maxi(0,level-1)
+ elif slow>=2:level=maxi(0,level-1)
+ elif level<3 and stable>=20 and retries<1:
+  # Probe once after 14+ good seconds. A vsync-limited game has no way
+  # to tell how much headroom remains, so avoid indefinite oscillation.
+  level+=1
+  retries+=1
+ if was==level:return false
+ shifts+=1
+ reset_window(.46)
+ return true
+
+func tick(visible:bool,playing:bool)->bool:
+ var now=Time.get_ticks_usec()
+ var elapsed=(now-last)*.000001 if last!=0 else .0
+ last=now
+ if elapsed<=.0:return false
+ notice_age=maxf(.0,notice_age-elapsed)
+ if resized>.0:
+  resized-=elapsed
+  if resized<=.0:
+   reset_window()
+   return true
+  return false
+ if !visible:return false
+ return measure(elapsed,playing)

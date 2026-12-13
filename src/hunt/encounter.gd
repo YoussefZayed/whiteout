@@ -318,8 +318,9 @@ func bird(v,dt,live):
  if !duel:
   # Both meshes share the wing shader so phase, charge and orientation
   # remain continuous when a dive carries a bird across the threshold.
-  if length<32. and v.node.mesh!=g.models.cache.raven:v.node.mesh=g.models.cache.raven
-  elif length>39. and v.node.mesh!=g.models.cache.ravenfar:v.node.mesh=g.models.cache.ravenfar
+  var range_end=[8.,14.,21.,32.][g.models.level]
+  if length<range_end and v.node.mesh!=g.models.cache.raven:v.node.mesh=g.models.cache.raven
+  elif length>range_end+6. and v.node.mesh!=g.models.cache.ravenfar:v.node.mesh=g.models.cache.ravenfar
  if duel:
   var angle=t*(.52+.173*(1.-v.hp/26.))
   var cycle=sin(t*1.71)
