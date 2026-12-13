@@ -73,5 +73,15 @@ func _initialize():
  p.choose(Pacer.PERFORMANCE,true)
  p.choose(p.previous,true)
  expect(p.mode==Pacer.ULTRA and p.level==3,"Fixed presets take precedence over the Auto history")
+ p.choose(Pacer.AUTO)
+ p.start_attempt()
+ p.warmup=.0
+ for i in 13:p.measure(.05,true)
+ p.last=Time.get_ticks_usec()-85000
+ expect(p.tick(true,true) and p.level<3,"Time a downgrade")
+ expect(p.last!=0,"Keep timing through a graphics change")
+ p.last-=220000
+ p.tick(true,true)
+ expect(p.run_peak>=220,"Include a slow transition in diagnostics")
  print("PACING ",checks-failed," passed  ",failed," failed")
  quit(int(failed>0))

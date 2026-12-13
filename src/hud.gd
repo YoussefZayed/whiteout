@@ -132,13 +132,30 @@ func _draw():
    msg="%d FPS   /   %d ms peak   /   %s   %d%%"%[f.fps,f.worst,f.label(),roundi(f.scale*100.)]
   var history=""
   if f.stats and f.run_peak and game.stage>=0 and game.state in ["run","pause","lost","won"]:
-   history="Run peak %d ms   /   %d frames ≥ 50 ms"%[f.run_peak,f.long_frames]
-  var w=maxf(FONT.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x,FONT.get_string_size(history,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)+38.
+   history="Run peak %d ms   /   %d %s ≥ 50 ms"%[f.run_peak,f.long_frames,"frame" if f.long_frames==1 else "frames"]
+  var device=""
+  var location=""
+  if f.stats and game.state=="pause":
+   var title=District.NAMES[game.stage] if game.hunt else "Free run" if game.endless else C.TITLES[game.stage]
+   var renderer="WebGL 2" if game.web else "Forward+" if game.native_renderer else "OpenGL"
+   var pixels=game.get_window().size
+   device="%s   /   %s   /   %d × %d"%[title,renderer,pixels.x,pixels.y]
+   if !f.peak_info.is_empty():location="Peak at "+f.peak_info
+  var w=FONT.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
+  var height=45.
+  for row in [history,device,location]:
+   if row.is_empty():continue
+   height+=26.
+   w=maxf(w,FONT.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)
+  w+=38.
   var x=right-w-33.
   var y=top+190. if game.state=="run" else top+32.
-  box(x,y,w,45 if history.is_empty() else 72,INK)
+  box(x,y,w,height,INK)
   text(msg,x+19,y+29,19,MILK)
-  if !history.is_empty():text(history,x+19,y+55,17,MUTE)
+  for row in [history,device,location]:
+   if row.is_empty():continue
+   y+=26.
+   text(row,x+19,y+29,17,GOLD if row==location else MUTE)
 func shade(end):
  draw_texture_rect(veil,Rect2(left,top,end-left,sz.y),false)
 func menu():

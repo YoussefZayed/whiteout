@@ -262,6 +262,7 @@ func choose_graphics(index:int,shortcut=false):
  prefs.set_value("options","graphics_chosen",true)
  apply_graphics()
 func apply_graphics():
+ if state=="run":frames.change_frame=Engine.get_process_frames()
  var vp=get_viewport()
  var grade=frames.level
  frames.scale=frames.resolution(get_window().size,native_renderer)
@@ -301,7 +302,28 @@ func budget_scene():
 func monitor():
  var live=state in ["run","ready"]
  var visible=live or stage<0
- if frames.tick(visible,state=="run"):apply_graphics()
+ var peak=frames.run_peak
+ var count=frames.long_frames
+ var changed=frames.tick(visible,state=="run")
+ if frames.long_frames>count and (count==0 or frames.run_peak>peak):
+  mark_slow_frame()
+ if changed:apply_graphics()
+func mark_slow_frame():
+ # Local, per-attempt context only. Most frames never allocate a string.
+ var location="%d m"%roundi(s)
+ if hunt:
+  frames.peak_position=hunt.body.p
+  location="X %d   Z %d"%[roundi(hunt.body.p.x),roundi(hunt.body.p.y)]
+ var action="Running" if speed>1. else "Still"
+ if Engine.get_process_frames()-frames.change_frame<=1:action="Graphics change"
+ elif hunt and Input.is_key_pressed(KEY_TAB):action="Map"
+ elif hunt and hunt.pivot_age<.23:action="Quick turn"
+ elif dash>.0:action="Dash"
+ elif wall_side:action="Wall run"
+ elif shot>.0:action="Cast"
+ elif slide>.1:action="Slide"
+ elif !ground:action="Airborne"
+ frames.peak_info="%s   /   %s   /   %s   /   %s"%[ui.format_time(elapsed),location,action,frames.LEVELS[frames.level]]
 func prepare_render():
  if stage<0 or !((!native_renderer and test.is_empty()) or web or test.has("preflight")):return
  if DisplayServer.get_name()=="headless":return

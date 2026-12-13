@@ -438,6 +438,11 @@ func draw_map(center,size,live=true):
  var across=dir.rotated(PI*.5)
  u.draw_circle(here,13.,Color(DEEP,.81))
  u.draw_colored_polygon(PackedVector2Array([here+dir*16.,here-dir*9.+across*10.,here-dir*4.,here-dir*9.-across*10.]),TEAL)
+ if !live and g.frames.stats and !g.frames.peak_info.is_empty():
+  var peak=center+g.frames.peak_position*scale
+  u.draw_arc(peak,18.,.0,TAU,40,DEEP,5.,true)
+  u.draw_arc(peak,18.,.0,TAU,40,GOLD,2.3,true)
+  faint("GOLD RING    /    SLOWEST FRAME",center.x,origin.y+size+53.,16,GOLD)
  if live:
   faint(H.NAMES[h.stage].to_upper(),center.x,origin.y-45.,25,MILK)
   var key="RED    SEALS      /      GOLD    RAMPS      /      ARROW    YOU"

@@ -28,6 +28,9 @@ var fps=0
 var worst=0
 var run_peak=0
 var long_frames=0
+var peak_info=""
+var peak_position=Vector2.ZERO
+var change_frame=-100
 var shifts=0
 var scale=1.
 var resized=.0
@@ -63,6 +66,9 @@ func reset_window(hold=.35):
 func start_attempt():
  run_peak=0
  long_frames=0
+ peak_info=""
+ peak_position=Vector2.ZERO
+ change_frame=-100
 
 func label()->String:
  return "Auto  /  "+LEVELS[level] if mode==AUTO else MODES[mode]
@@ -132,4 +138,8 @@ func tick(visible:bool,playing:bool)->bool:
    return true
   return false
  if !visible:return false
- return measure(elapsed,playing)
+ var changed=measure(elapsed,playing)
+ # Auto resets its sampling window on a change. Keep timing the actual
+ # transition for the player's diagnostics, even during that warmup.
+ if changed:last=now
+ return changed

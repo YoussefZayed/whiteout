@@ -137,6 +137,31 @@ func strikes():
  fight.damage(from)
  expect(world.health==health-1,"brief immunity after damage")
 
+func timing():
+ # Supply a previous wall-clock reading instead of blocking the renderer.
+ # Turning on V after a hitch must still show the correct point on the map.
+ var p=g.frames
+ p.stats=false
+ p.last=Time.get_ticks_usec()-146000
+ g.monitor()
+ var info=p.peak_info
+ var at=p.peak_position
+ expect(!info.is_empty() and at==world.body.p,"save a slow frame even with the display closed")
+ expect(p.long_frames==1 and p.run_peak>=146,"time a frame before starting the rolling average")
+ world.body.p+=Vector2(3.,0.)
+ p.last=Time.get_ticks_usec()-71000
+ g.monitor()
+ expect(p.long_frames==2 and p.peak_position==at and p.peak_info==info,"keep the longest frame location")
+ p.last=Time.get_ticks_usec()-320000
+ g.monitor()
+ expect(p.long_frames==3 and p.peak_position==world.body.p,"a longer frame updates the map")
+ g.pause_game()
+ p.last=Time.get_ticks_usec()-711000
+ g.monitor()
+ expect(p.long_frames==3,"pause time cannot replace a peak")
+ world.begin(true)
+ expect(p.peak_info.is_empty() and p.long_frames==0 and p.peak_position==Vector2.ZERO,"new attempt clears the marker")
+ g.activate()
 func run(game):
  g=game
  for i in 3:
@@ -146,6 +171,7 @@ func run(game):
   bells()
   rooftops()
   g.activate()
+  timing()
   turn()
   strikes()
   world.begin(true)
