@@ -1560,6 +1560,12 @@ func update_view(dt,snap=false):
  pack.player_sliding=slide
  pack.tick(dt,s,current_t,speed,danger,spray_light,x,y,ridge_air,flight)
  if rear and !endless:pack.slide_front(s,gap,current_t)
+func capture_path(album:String)->String:
+ var root=OS.get_environment("WHITEOUT_CAPTURE_DIR")
+ if root.is_empty():root=OS.get_cache_dir().path_join("whiteout")
+ var path=root.path_join(album.validate_filename())+"/"
+ DirAccess.make_dir_recursive_absolute(path)
+ return path
 func capture():
  test_counter+=1
  if test_counter==2 and test.has("scene") and test.size()>=4:
@@ -1578,7 +1584,7 @@ func capture():
    reach=1.
   update_view(.02,true)
  if test_counter==30:
-  get_viewport().get_texture().get_image().save_png(OS.get_cache_dir()+"/skybreak/preview.png")
+  get_viewport().get_texture().get_image().save_png(capture_path("stills")+"preview.png")
   shutdown()
 
 func shutdown():

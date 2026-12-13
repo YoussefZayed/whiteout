@@ -6,7 +6,7 @@ var frame=0
 var subject
 var setup
 var args=OS.get_cmdline_user_args()
-var path=OS.get_cache_dir()+"/skybreak/critters/"
+var path=OS.get_cache_dir()+"/whiteout/critters/"
 func _initialize():
  setup=0
  DirAccess.make_dir_recursive_absolute(path)

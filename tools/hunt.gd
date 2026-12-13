@@ -11,8 +11,10 @@ func run(g):
   var success=await pilot.trial(float(g.test[2]))
   if !success:push_error("Hunt run failed")
   return
- var path=OS.get_cache_dir()+"/skybreak/"+g.test[2]+"/"
- DirAccess.make_dir_recursive_absolute(path)
+ var path=g.capture_path(g.test[2])
+ if g.test.has("play"):
+  await sample_play(g,path)
+  return
  var views=[
   [0.,.0,91.,0.,.0],
   [.0,.0,71.,.0,-6.],
@@ -42,3 +44,61 @@ func run(g):
   g.get_viewport().get_texture().get_image().save_jpg(path+"%02d.jpg"%k,.965)
   print("Captured ",k,"  ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," calls")
   k+=1
+
+# Render the real camera on a sample of frames, simulating at 60 Hz.
+# Draw extra frames before each sample to prime velocity and exposure.
+func sample_play(g,path):
+ var script=load("res://tools/pursuit.gd").new(g,int(g.test.has("reverse")))
+ var samples=g.test[3].split(",")
+ var tree=g.get_tree()
+ var hz=60.
+ var dt=1./hz
+ var index=0
+ var monitor=g.test.has("perf")
+ var vp=g.get_viewport().get_viewport_rid()
+ if monitor:RenderingServer.viewport_set_measure_render_time(vp,true)
+ RenderingServer.set_render_loop_enabled(false)
+ Engine.max_fps=0
+ for j in 5:
+  g.ui.queue_redraw()
+  RenderingServer.force_draw(false,dt)
+  await tree.process_frame
+ var log=FileAccess.open(path+"play.csv",FileAccess.WRITE)
+ log.store_line("frame,x,y,z,yaw,pitch,speed,health,found,score,aim,move,grounded")
+ if g.test.has("clear"):g.hud_mode=1
+ g.ui.visible=!g.test.has("clean")
+ g.activate()
+ var last=Time.get_ticks_usec()
+ var simulation=.0
+ var draw=.0
+ var gpu=.0
+ for j in 4200:
+  var start=Time.get_ticks_usec()
+  script.next(dt)
+  g.ui.queue_redraw()
+  g.sound.mix_game(g,dt)
+  var b=g.hunt.body
+  simulation+=Time.get_ticks_usec()-start
+  log.store_line("%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%s,%s,%s"%[j,b.p.x,b.y,b.p.y,g.aim.x,g.aim.y,g.speed,g.hunt.health,g.hunt.found,g.score,g.target.kind if g.target else "",g.note if g.note_left>.0 else "",b.ground])
+  var frame=roundi(float(samples[index])*hz)
+  if monitor or frame-j<=5:RenderingServer.force_draw(false,dt)
+  if monitor:
+   draw+=RenderingServer.viewport_get_measured_render_time_cpu(vp)
+   gpu+=RenderingServer.viewport_get_measured_render_time_gpu(vp)
+   if j%60==59:
+    var now=Time.get_ticks_usec()
+    print("HUNT BENCH %2d fps=%4d  simulation=%.2f ms  cpu=%.2f  gpu=%.2f  draws=%d  tri=%.2fM"%[(j+1)/60,60000000./(now-last),simulation/60000.,draw/60.,gpu/60.,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)*.000001])
+    simulation=.0
+    draw=.0
+    gpu=.0
+    last=now
+  if j>=frame:
+   var shot=g.get_viewport().get_texture().get_image()
+   if shot:shot.save_jpg(path+samples[index]+".jpg",.969)
+   index+=1
+   if index==samples.size():break
+  if g.state in ["won","lost"] or !script.death.is_empty():break
+  if j%6==0 or monitor:await tree.process_frame
+ log.close()
+ script.summary()
+ RenderingServer.set_render_loop_enabled(true)

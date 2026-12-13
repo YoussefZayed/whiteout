@@ -8,11 +8,12 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"
 mkdir -p "$target" "$data/applications" "$data/mime/packages"
 test -x build/Whiteout
 tempfile=$(mktemp "$target/.install.XXXXXXXX")
-trap 'rm -f -- "$tempfile"' EXIT
+trap 'if [[ -e "$tempfile" ]]; then unlink -- "$tempfile"; fi' EXIT
 install -m 755 build/Whiteout "$tempfile"
 mv -T -- "$tempfile" "$target/Whiteout.x86_64"
 install -m 755 tools/desktop/Whiteout "$target/Whiteout"
-install -m 644 README.md LICENSE THIRD_PARTY.txt art/mark.svg art/*-license.txt "$target/"
+install -m 644 docs/controls.md "$target/README.md"
+install -m 644 LICENSE THIRD_PARTY.txt art/mark.svg art/*-license.txt "$target/"
 install -m 644 tools/desktop/whiteout-launcher.xml "$data/mime/packages/"
 cat > "$data/applications/whiteout.desktop" <<EOF
 [Desktop Entry]

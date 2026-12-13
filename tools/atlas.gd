@@ -5,8 +5,7 @@ func run(g):
  var args=g.test
  var stage=int(args[1])
  var samples=args[3].split(",")
- var path=OS.get_cache_dir()+"/skybreak/"+args[2]+"/"
- DirAccess.make_dir_recursive_absolute(path)
+ var path=g.capture_path(args[2])
  var drive=load("res://tools/pilot.gd").new()
  drive.practice_wall=args.has("wall")
  drive.practice_low=args.has("low")

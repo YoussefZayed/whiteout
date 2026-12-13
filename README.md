@@ -1,67 +1,87 @@
 # Whiteout
 
-Run as an arctic wolf. Cut across a forest, break out onto a sunlit ridge and drop into a migrating herd with the avalanche at your heels.
+**[Play in your browser](https://whiteout-production.up.railway.app/) · [Controls and routes](docs/controls.md) · [Build for the web](docs/web.md)**
 
-## Start
+Run as an arctic wolf. Vault a shrine rail, skid under a gate and fire a gust of wind through the ice holding a packmate. Pick your way back over the rooftops, or leave the village and try to outrun an avalanche.
 
-Run the included Whiteout launcher. The game is a standalone Linux x86-64 release for a Vulkan graphics driver, keyboard and mouse. It runs offline.
+[![Running with the pack in the morning sun on First Light](docs/images/first-light.jpg)](https://whiteout-production.up.railway.app/)
 
-* **New run** starts the five-trail campaign. Hold **W**. At the first fallen pine, tap **Space** as the cue turns gold. For the faster route, carve left earlier and hold Space against the glowing seam. Let go to kick back over the trail.
-* **Free run** puts every movement skill on a continuous 4.5 km circuit. Chase your longest clean stretch through a full day and night. A missed leap costs speed, resets the streak and lets you keep running. The trees across the trail change between laps. There is no required combat, finish menu or unlock requirement.
-* **Sky Steps** is a jump challenge inside Free run. Before starting, press the right arrow once or scroll down to select it. Touch down on all eight ice floes. Each landing fills a diamond and adds a note to the sequence. Skipping a floe or getting lifted by the wind leaves that diamond empty. Your best count appears in the pause menu.
-* **Choose trail** shows your unlocked courses, times, scores and stars. The campaign introduces dash on II, double jump on III and glide on IV. Break the storm crown in the final stretch of V.
+## First run
 
-## Controls
+Choose **Pack Hunt**. Walk, sprint, turn and shoot in any direction. Follow a red beacon and shoot the ice. Reach the freed wolf to set a checkpoint. When everyone is with you, return to the central gate. A detour along a roof can put you above a fight. A well-timed slide gives your next shots double damage.
 
-| Input | Action |
+| Move | Control |
 | --- | --- |
-| W / S | Sprint or brake. Releasing W slows you to a jog. |
-| Left / right arrow or mouse wheel before Free run | Choose among The Hollow, Sky Steps, Sunbreak, Moon Pass and Afterglow. |
-| Mouse | Turn your head, steer and aim. Hold Alt to look independently. Turn off mouse steering in Settings to use it only for aim. |
-| A / D | Carve left or right. Turn in early to carry speed through a bend. |
-| Space | Tap for a short hop, hold for a longer leap. Jump from a snowbank for an inward kick. |
-| Hold Space at a gold seam | Wall-run. Release to kick off, steer away to dismount or press Shift to drop. |
-| Space on landing | Rebound. You can press a fraction of a second before touching down. |
-| Shift or Ctrl | Slide under a trunk, dive out of a glide or compress a hard landing. Jump from a short slide for extra distance. |
-| Left mouse | Hold to cast wind at a raven or red-fissured ice. A gold sight indicates a target. Move out of the red strike area or interrupt the raven. |
-| Right mouse or E | Dash through a blue ice curtain or extend your jump from trail II. |
-| Space again | From III, tap a second time near the top of your leap. |
-| Hold Space in the air | From IV, glide on the way down. Aim for a side shelf and skim its snow cap for a fresh leap and dash. |
-| F or mouse side button | Spend spirit to slow time while you steer or aim. |
-| Q | At full spirit, howl for three seconds of speed and protection. |
-| C / H | Look behind you or cycle between Adaptive, Clear and Full displays. |
-| R / Shift + R | Retry the checkpoint or restart the trail. Either returns Free run to your chosen start. |
-| Esc / F11 | Pause or switch fullscreen. |
+| Move and aim | WASD and mouse |
+| Fire wind | Left click |
+| Hop, vault or rebound | Tap Space |
+| Leap, climb or wall-run | Hold Space |
+| Slide or roll | Shift |
+| Dash or smash ice | Right click |
+| Focus or howl | F or Q |
+| Map or pause | Tab or Esc |
 
-## Find your line
+## Three ways to run
 
-On Sky Steps, tap Space as the cue turns gold for the first four jumps. Hold Space for the long fifth gap and press Shift to dive onto the ice. The right wall offers another way across. Finish with three more leaps. Hold W through the last landing to run straight into the ice cave and start the next lap.
+* **Pack Hunt** has three open districts. Bring the pack back across Lantern Pass, the fractured ice of Glass Harbor and the rooftops of the Sky Keep.
+* **Avalanche chase** has five downhill trails. Carry speed through switchbacks, break ice, pick a fork and take on the crowned raven. The later trails add dashes, double jumps and gliding.
+* **Free run** is a 4.5 km circuit through a day and night. Choose Sky Steps with the right arrow before starting to try eight consecutive landings.
 
-The pack shows possible routes. At a fork, a gold trail climbs toward the higher leap. The other side dips under a trunk. A clean high line gives more speed. In the open, follow glowing prints over a snow lip to catch an updraft. Remain in the airborne stream of gold to refill your dash.
+## In the game
 
-Lean into bends, skim past trunks, link jumps and land cleanly. At high flow the stride quickens, the music builds and the instruments fade away. You can still steer through the suspended moment above a ridge. Shift dives early. Free run leaves slow motion to you.
+| Lantern Pass | Glass Harbor |
+| --- | --- |
+| ![A cast of wind on the way through the gate](docs/images/lantern-pass.jpg) | ![Jumping through moonlight under the aurora](docs/images/glass-harbor.jpg) |
+| **The Sky Keep** | **Borealis** |
+| ![The rescued pack under the central arch](docs/images/sky-keep.jpg) | ![Wolves running between ice walls under the aurora](docs/images/borealis.jpg) |
+| **First Light** | **WebGL 2 in Chrome** |
+| ![Racing a migrating herd through the snow](docs/images/herd.jpg) | ![The starting view in the browser at 1920 by 1080](docs/images/web.jpg) |
 
-Chain actions within 4.45 seconds for a multiplier up to 3×. Impacts cost speed, spirit, flow and avalanche clearance. One star is for finishing, two for finishing without retries, and three for doing both while averaging over 122.4 km/h. Trail assist softens turns, helps aim, saves missed gaps and slows the avalanche. It caps campaign awards at one star.
+These are frames rendered in the game. The desktop shots use scripted controls. The browser shot comes from the live Railway build.
 
-Checkpoints last for the current run. Progress, best scores and preferences are saved locally under `user://pack.cfg`, normally `~/.local/share/godot/app_userdata/Whiteout/pack.cfg`. Settings let you change camera motion, aiming sensitivity, HUD visibility, mouse steering, audio and rendering quality. Ultra uses native resolution. Balanced and Performance use Godot spatial FSR upscaling.
+## Run locally
 
-## Build and test
-
-Use Godot 4.8 stable and its matching Linux release export template. Run the following from the project root.
+Use **Godot 4.8 stable**. The art, animations and audio are included. Import the project folder in Godot and press F5, or use a terminal.
 
 ```sh
 godot --headless --import
-mkdir -p build
-godot --headless --export-release Linux build/Whiteout
-tools/install.sh
+godot
 ```
 
-The export embeds game data in a single executable. The installer places it beside a small launcher in Documents. A per-user desktop entry handles only the exact Whiteout launcher header. It leaves the system handler for executable files alone.
+The native build uses Vulkan Forward+. For an OpenGL machine, try `godot --rendering-method gl_compatibility`. The browser edition uses WebGL 2 with its own motion blur and contact shading. Both editions use a keyboard and mouse. Progress is saved locally and is separate for each browser profile and native installation.
 
-Run `godot --headless -- trial 0 60` to compare a scripted run with holding sprint alone. Run `godot --headless -- check 0 60` for movement, fork and checkpoint checks. Use `godot --headless -- check 5 60 laps` to test three consecutive Free run laps and all eight Sky Steps landings. The first number is the zero-based trail, with 5 for Free run. The second is the simulation rate. `tools/verify.sh 60` runs the full suite. Set `GODOT` to the executable path if needed. Test input is available only in debug builds and leaves player saves unchanged.
+With the matching Linux release template, build a standalone executable.
 
-`Gameplay.mp4` is a 60 fps recording with scripted controls and cuts between trails. Use `tools/movie.sh` with a graphical display, Godot and FFmpeg to capture those sections, add chapters and check the resulting video. To capture only the jump challenge, run `godot --windowed --fixed-fps 60 --write-movie build/jumps.avi -- reel steps-only`.
+```sh
+mkdir -p build
+godot --headless --export-release Linux build/Whiteout
+./build/Whiteout
+```
 
-Art and sound data are included. The optional Python generators under `tools/` use NumPy, SciPy, Pillow, scikit-image, fast-simplification, trimesh, Numba and FFmpeg. The renderer uses Forward+ Vulkan, cascaded shadows, GPU skinning, atmospheric scattering approximations, ambient occlusion, depth-aware focus and motion-vector blur. There is no DLSS or hardware ray tracing.
+On Linux, `tools/install.sh` installs the build under Documents/Whiteout and registers a per-user desktop entry for the Whiteout launcher. The [web export guide](docs/web.md) covers local serving and Railway.
 
-The characters, courses, effects and score were created for Whiteout. See THIRD_PARTY.txt and the Cinzel and Montserrat license files for notices.
+## Inside the project
+
+| Path | Contents |
+| --- | --- |
+| [src/hunt](src/hunt) | Free movement, collision, temples, combat, pack behavior and objectives |
+| [src/game.gd](src/game.gd) | Input, camera, progression and the downhill controller |
+| [src/course.gd](src/course.gd) and [src/wild.gd](src/wild.gd) | Trail layouts, forks, gaps and the continuous circuit |
+| [shaders](shaders) | Fur and gait animation, snow, sky, weather, materials and lens effects |
+| [tools](tools) | Art and music generators, scripted runs, checks, captures and export tools |
+
+The optional generators use NumPy, SciPy, Pillow, scikit-image, fast-simplification, trimesh, Numba and FFmpeg. The game itself uses Godot and GDScript.
+
+## Verify a change
+
+Run `tools/verify.sh 60` in Bash with Godot on the path or set `GODOT` to the executable. The suite checks movement, branching routes, checkpoint recovery, combat, Sky Steps and multiple rescue orders. The scripts exercise the game controller without writing to player saves.
+
+```sh
+godot --headless --script tools/footing.gd
+godot --headless -- huntcheck 0 60 reverse
+godot --headless -- check 5 60 laps
+```
+
+## License
+
+Original code, models, textures, animation and music are available under the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY.txt) and the font licenses for [Cinzel](art/cinzel-license.txt) and [Montserrat](art/montserrat-license.txt).

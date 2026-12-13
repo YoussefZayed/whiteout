@@ -21,3 +21,12 @@ for stage in {0..5}; do
   grep -q 'END false lost' <<<"$results"
   if grep -Eq 'ERROR|BAD CHECKPOINT' <<<"$results"; then exit 1; fi
 done
+"$engine" --headless --script tools/footing.gd
+for district in {0..2}; do
+  for order in main reverse; do
+    log=$("$engine" --headless -- huntcheck "$district" "$rate" "$order" 2>&1)
+    printf '%s\n' "$log"
+    grep -q "^HUNT END stage=$district won " <<<"$log"
+    if grep -q 'ERROR' <<<"$log"; then exit 1; fi
+  done
+done
