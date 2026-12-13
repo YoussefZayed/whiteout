@@ -12,6 +12,8 @@ const LEVELS=["Low","Performance","Balanced","Ultra"]
 var mode=ULTRA
 var level=3
 var previous=AUTO
+var auto_level=3
+var auto_retries=0
 var stats=false
 var notice=""
 var notice_age=.0
@@ -32,12 +34,20 @@ var resized=.0
 var retries=0
 var recovery=false
 
-func choose(preset):
+func choose(preset,shortcut=false):
+ # P is a quick comparison. Returning to Auto should keep the measured
+ # budget instead of forcing a slow machine through each downgrade again.
+ if mode==AUTO:
+  auto_level=level
+  auto_retries=retries
  mode=preset
  level=[1,2,3,3,0][mode]
  if mode not in [PERFORMANCE,LOW]:previous=mode
  shifts=0
  retries=0
+ if shortcut and mode==AUTO:
+  level=auto_level
+  retries=auto_retries
  recovery=false
  reset_window()
 

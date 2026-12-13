@@ -255,10 +255,10 @@ func save_game():
  prefs.set_value("options","assist",assist)
  prefs.set_value("options","fullscreen",get_window().mode!=Window.MODE_WINDOWED)
  prefs.save("user://pack.cfg")
-func choose_graphics(index:int):
+func choose_graphics(index:int,shortcut=false):
  quality_link=false
  quality=posmod(index,Pacer.MODES.size())
- frames.choose(quality)
+ frames.choose(quality,shortcut)
  prefs.set_value("options","graphics_chosen",true)
  apply_graphics()
 func apply_graphics():
@@ -310,7 +310,7 @@ func prepare_render():
  ui.queue_redraw()
 func warmed()->bool:
  if !warmup:return true
- if !warmup.advance():return false
+ if !warmup.advance(self):return false
  warmup=null
  ready_delay=.12
  frames.reset_window(.31)
@@ -535,7 +535,7 @@ func _input(ev):
    ui.queue_redraw()
    return
   if ev.keycode==KEY_P:
-   choose_graphics(frames.previous if quality in [Pacer.PERFORMANCE,Pacer.LOW] else Pacer.PERFORMANCE)
+   choose_graphics(frames.previous if quality in [Pacer.PERFORMANCE,Pacer.LOW] else Pacer.PERFORMANCE,true)
    save_game()
    frames.notice="GRAPHICS    /    "+frames.label().to_upper()
    frames.notice_age=2.3
@@ -1719,6 +1719,10 @@ func benchmark():
  var probe=load("res://tools/pilot.gd").new()
  var start=Time.get_ticks_msec()
  load_level(int(test[1]))
+ while warmup:
+  await get_tree().process_frame
+  warmed()
+  ui.queue_redraw()
  print("Load ms ",Time.get_ticks_msec()-start)
  print("Surface ",get_window().size," viewport ",get_viewport().get_visible_rect().size," scale ",get_viewport().scaling_3d_scale)
  var vp=get_viewport().get_viewport_rid()

@@ -100,7 +100,9 @@ func _draw():
   if game.warmup.remaining==3:
    for px in [16,17,18,19,20,21,22,23,24,26,30,39,51]:
     text("ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 . / + - %",5,300,px)
-   if game.hunt:town.briefing()
+   if game.hunt:
+    town.briefing()
+    town.draw_map(Vector2(960.,540.),794.)
    else:briefing()
   box(left,top,sz.x,sz.y,DEEP)
   emblem(960,480,1.6)

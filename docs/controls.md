@@ -2,7 +2,7 @@
 
 [Play on Railway](https://whiteout-production.up.railway.app/) · [Source and screenshots](https://github.com/YoussefZayed/whiteout)
 
-Run as an arctic wolf. Use the keyboard and mouse on a desktop or laptop. The Linux build runs offline. Open **Whiteout** in the game folder or run `./Whiteout`. Press **F11** to go fullscreen. In a browser, click inside the game if the pointer is free.
+Run as an arctic wolf. Use a keyboard and mouse on a desktop or laptop. For offline play, extract the entire download. Open **Whiteout.exe** on Windows or run `./Whiteout` on Linux. If your archive utility dropped the Linux execute permissions, run `chmod +x Whiteout Whiteout.x86_64` in the extracted folder first. Press **F11** to go fullscreen. In a browser, click inside the game if the pointer is free.
 
 ## Pack Hunt
 
@@ -60,7 +60,7 @@ In **Sky Steps** land on all eight ice floes. Tap for short gaps, hold for longe
 | C | Look behind you. |
 | H | Cycle between Adaptive, Clear and Full displays. |
 | P | Switch to Performance graphics or return to your previous setting. |
-| V | Show frame rate, peak frame time and the 3D resolution scale. |
+| V | Show frame rate, resolution, peak frame time and the number of frames that took at least 50 ms this attempt. Check the numbers while paused. |
 | R | Retry the checkpoint. In Free run, return to your selected starting point. |
 | Shift + R | Restart the whole district or trail. |
 | Escape | Pause or return to the previous screen. |
@@ -70,4 +70,4 @@ Link actions within 4.45 seconds to build a multiplier up to 3×. At high flow t
 
 The browser starts on **Auto**, which reduces rendering work if the frame rate stays low. **Ultra** forces full resolution. **Balanced** retains shadows and a lighter shutter. **Performance** and **Low** reduce both scene detail and render resolution. The HUD stays sharp. For a slower laptop, open [Performance](https://whiteout-production.up.railway.app/?quality=performance) or [Low](https://whiteout-production.up.railway.app/?quality=low). The link only changes this session. After a new release, reload the page once for the latest files.
 
-Checkpoints last for the current run. Best scores, completed districts and preferences persist locally. In the browser, use the same site and profile to keep progress. Clearing site data removes those saves. The native game stores progress separately in `user://pack.cfg`, normally `~/.local/share/godot/app_userdata/Whiteout/pack.cfg` on Linux.
+Checkpoints last for the current run. Best scores, completed districts and preferences persist locally. In the browser, use the same site and profile to keep progress. Clearing site data removes those saves. The native game stores progress separately in `user://pack.cfg`. Look for the file under `~/.local/share/godot/app_userdata/Whiteout/` on Linux or `%APPDATA%\Godot\app_userdata\Whiteout\` on Windows. The optional ghost recordings are the `pack-*.run` files next to it.

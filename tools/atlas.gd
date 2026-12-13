@@ -14,6 +14,11 @@ func run(g):
  Engine.max_fps=0
  if stage>=0:
   g.load_level(stage)
+  while g.warmup:
+   g.ui.queue_redraw()
+   RenderingServer.force_draw(false,1./60.)
+   await tree.process_frame
+   g.warmed()
   if args.has("steps"):g.choose_entry(1)
   if args.has("sun"):g.choose_entry(2)
   if args.has("moon"):g.choose_entry(3)

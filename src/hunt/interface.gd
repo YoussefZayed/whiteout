@@ -14,6 +14,7 @@ var h
 var b
 var f
 var board=[]
+var maps={}
 var map_stamp=0
 var label=""
 var action_time=.0
@@ -347,22 +348,47 @@ func mentor():
  if h.found>0 and b.ground and h.pivot_age>.47 and g.safety>.18:
   return "X    QUICK TURN"
  return ""
+func map_layer(scale:float):
+ # The town plan never moves. Triangulate each colored footprint once
+ # and send one mesh for an entire map. Broken ice and actors stay live.
+ if map_stamp!=h.get_instance_id():
+  board.clear()
+  maps.clear()
+  map_stamp=h.get_instance_id()
+  for span in h.map.shapes:
+   if span.kind=="shard":board.append(span)
+ if maps.has(scale):return maps[scale]
+ var points=PackedVector2Array()
+ var colors=PackedColorArray()
+ var indices=PackedInt32Array()
+ for span in h.map.shapes:
+  if span.kind=="shard":continue
+  var tint=Color("53677e")
+  match span.kind:
+   "house","wall","cliff","tower":tint=Color("8d9eaf")
+   "ramp","bridge":tint=Color("f0c88a")
+   "tree","rock":tint=Color("315062")
+   "lintel","vault":tint=Color("b68563")
+  var pt=span.center*scale
+  var x=span.axis*maxf(span.extent.x*scale,1.4)
+  var y=span.axis_z()*maxf(span.extent.y*scale,1.4)
+  var base=points.size()
+  points.append_array(PackedVector2Array([pt-x-y,pt+x-y,pt+x+y,pt-x+y]))
+  for j in 4:colors.append(tint)
+  indices.append_array(PackedInt32Array([base,base+1,base+2,base,base+2,base+3]))
+ var arrays=[]
+ arrays.resize(Mesh.ARRAY_MAX)
+ arrays[Mesh.ARRAY_VERTEX]=points
+ arrays[Mesh.ARRAY_COLOR]=colors
+ arrays[Mesh.ARRAY_INDEX]=indices
+ var layer=ArrayMesh.new()
+ layer.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+ maps[scale]=layer
+ return layer
 func draw_map(center,size,live=true):
  sync()
  var half=size*.5
  var scale=half/(h.map.radius+6.)
- if map_stamp!=h.get_instance_id():
-  board.clear()
-  map_stamp=h.get_instance_id()
-  for span in h.map.shapes:
-   var tint=Color("53677e")
-   match span.kind:
-    "house","wall","cliff","tower":tint=Color("8d9eaf")
-    "ramp","bridge":tint=Color("f0c88a")
-    "tree","rock":tint=Color("315062")
-    "lintel","vault":tint=Color("b68563")
-    "shard":tint=Color("b74f4f")
-   board.append([span,tint])
  var origin=center-Vector2.ONE*half
  u.box(origin.x-16.,origin.y-16.,size+32.,size+32.,Color("030f21ed"))
  u.box(origin.x,origin.y,size,size,Color("142a40"))
@@ -373,14 +399,14 @@ func draw_map(center,size,live=true):
   u.line(origin.x,y,origin.x+size,y,Color(MILK,.072))
  for pit in h.map.voids:
   u.draw_rect(Rect2(center+pit.position*scale,pit.size*scale),Color("060e20"))
- for pair in board:
-  var span=pair[0]
+ u.draw_mesh(map_layer(scale),null,Transform2D(.0,center))
+ for span in board:
   if !span.enabled:continue
   var pt=center+span.center*scale
   var x=span.axis*maxf(span.extent.x*scale,1.4)
   var y=span.axis_z()*maxf(span.extent.y*scale,1.4)
   var points=PackedVector2Array([pt-x-y,pt+x-y,pt+x+y,pt-x+y])
-  u.draw_colored_polygon(points,pair[1])
+  u.draw_colored_polygon(points,Color("b74f4f"))
  for line in h.lines:
   var a=center+Vector2(line.a.x,line.a.z)*scale
   var z=center+Vector2(line.b.x,line.b.z)*scale

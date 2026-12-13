@@ -6,6 +6,7 @@ extends Node3D
 var seen={}
 var remaining=3
 var draws=0
+var alternate=false
 
 func prepare(game):
  game.camera.add_child(self)
@@ -51,10 +52,25 @@ func prepare(game):
   var copy=game.models.put(self,key,Vector3(.0,.0,-2.))
   copy.scale=Vector3.ONE*.032
   draws+=1
- if game.test.has("preflight"):print("PREPARED ",draws," draws for ",seen.size()," materials")
+ # WebGL links different programs for shadowed and unshadowed daylight.
+ # Exercise the cheaper path once first so an Auto downgrade or P never
+ # has to link the whole village during play. Leave the Auto history,
+ # chosen mode and saved preferences alone.
+ if !game.native_renderer and game.sun.shadow_enabled:
+  alternate=true
+  remaining+=2
+  game.sun.shadow_enabled=false
+  game.env.glow_enabled=false
+  game.post.set_shader_parameter("ultra",false)
+  game.post.set_shader_parameter("grade",1)
+  game.get_viewport().scaling_3d_scale=minf(.58,game.frames.scale)
+ if game.test.has("preflight"):print("PREPARED ",draws," draws for ",seen.size()," materials, alternate=",alternate)
 
-func advance():
+func advance(game):
  remaining-=1
+ if alternate and remaining==3:
+  game.apply_graphics()
+  alternate=false
  if remaining==1:visible=false
  if remaining>0:return false
  queue_free()

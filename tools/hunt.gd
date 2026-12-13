@@ -23,6 +23,9 @@ func run(g):
   if !success:push_error("Hunt run failed")
   return
  var path=g.capture_path(g.test[2])
+ if g.test.has("graphicscheck"):
+  await graphics(g,path)
+  return
  if g.test.has("play"):
   await sample_play(g,path)
   return
@@ -55,6 +58,37 @@ func run(g):
   g.get_viewport().get_texture().get_image().save_jpg(path+"%02d.jpg"%k,.965)
   print("Captured ",k,"  ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," calls")
   k+=1
+
+func graphics(g,path):
+ # This samples the wall time for a complete draw, including any lazy
+ # shader compile, on the same moving scene across every preset change.
+ var tree=g.get_tree()
+ var dt=1./60.
+ var pilot=load("res://tools/pursuit.gd").new(g,0)
+ var trace=FileAccess.open(path+"transitions.csv",FileAccess.WRITE)
+ trace.store_line("frame,mode,update_ms,frame_ms,draws,triangles")
+ RenderingServer.set_render_loop_enabled(false)
+ Engine.max_fps=0
+ for k in 5:
+  g.ui.queue_redraw()
+  await tree.process_frame
+  RenderingServer.force_draw(false,dt)
+ g.activate()
+ var choices={16:0,26:3,36:1,46:0,56:4,66:2,76:0}
+ for k in 87:
+  var start=Time.get_ticks_usec()
+  if choices.has(k):g.choose_graphics(choices[k])
+  var change=(Time.get_ticks_usec()-start)*.001
+  pilot.next(dt)
+  g.ui.queue_redraw()
+  await tree.process_frame
+  RenderingServer.force_draw(false,dt)
+  var elapsed=(Time.get_ticks_usec()-start)*.001
+  trace.store_line("%d,%d,%.3f,%.3f,%d,%d"%[k,g.quality,change,elapsed,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+  if choices.has(k):print("SWITCH ",k,"  ",g.frames.label(),"  setup ",change," ms  frame ",elapsed," ms")
+ trace.close()
+ g.get_viewport().get_texture().get_image().save_jpg(path+"transition.jpg",.96)
+ RenderingServer.set_render_loop_enabled(true)
 
 # Render the real camera on a sample of frames, simulating at 60 Hz.
 # Draw extra frames before each sample to prime velocity and exposure.
@@ -90,6 +124,12 @@ func sample_play(g,path):
  if g.test.has("clear"):g.hud_mode=1
  g.ui.visible=!g.test.has("clean")
  g.activate()
+ if g.test.has("map"):
+  var tab=InputEventKey.new()
+  tab.keycode=KEY_TAB
+  tab.pressed=true
+  Input.parse_input_event(tab)
+  Input.flush_buffered_events()
  if g.test.has("chaseghost"):
   for j in 13:g.hunt.drive(dt,Vector2.ZERO)
  var last=Time.get_ticks_usec()
