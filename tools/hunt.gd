@@ -6,6 +6,9 @@ func run(g):
  g.load_level(6+stage)
  var h=g.hunt
  print("HUNT ",stage,"  shapes ",h.map.shapes.size(),"  load ms ",Time.get_ticks_msec()-start)
+ if g.test.has("systems"):
+  load("res://tools/pack_checks.gd").new().run(g)
+  return
  if g.test.has("huntcheck"):
   var pilot=load("res://tools/pursuit.gd").new(g,int(g.test.has("reverse")))
   var success=await pilot.trial(float(g.test[2]))

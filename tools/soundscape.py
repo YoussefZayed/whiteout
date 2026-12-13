@@ -175,7 +175,21 @@ def score(name,bpm):
             place(base,skin,start,.57)
     save(name,np.tanh(.62*base),.44,2.35,True)
     save(name+'_flow',np.tanh(.58*pulse),.37,1.82,True)
+def bells():
+    # A mallet transient and pairs of lightly detuned partials ring together.
+    t=time(2.71)
+    y=np.zeros(len(t))
+    for ratio,gain,decay in [(1,.87,.748),(1.998,.51,.49),(2.405,.29,.58),
+                             (3.01,.267,.32),(4.372,.153,.21),(7.053,.175,.11)]:
+        f=220.*ratio
+        y+=(waveform(t,f)+.42*waveform(t,f*1.0037))*gain*impulse(t,.003,decay)
+    y+=tone(t,809.,144.,66.)*impulse(t,.00048,.061)*.61
+    y+=wind(t,1270.,6524.)*impulse(t,.00074,.014)*.201
+    y*=np.minimum(1.,(t[-1]-t)/.23)
+    save('bronze',y,.42,1.7)
+
 if __name__=='__main__':
     foley()
     score('chase',156)
     score('eclipse',174)
+    bells()

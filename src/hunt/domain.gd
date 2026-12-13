@@ -14,6 +14,7 @@ var distance=0
 var endless=false
 var fight
 var group
+var bells
 var body
 var eyes
 var start
@@ -37,6 +38,7 @@ func build(game):
  g.pack=g.Pack.new(models,self,true)
  g.relics=g.Relics.new(models,self)
  fight=preload("res://src/hunt/encounter.gd").new(self)
+ bells=preload("res://src/hunt/bells.gd").new(self)
  group=preload("res://src/hunt/packmates.gd").new(self)
  g.sound.track("chase" if stage==0 else "eclipse")
  begin(true)
@@ -74,7 +76,9 @@ func begin(fresh):
  g.note_left=.0
  g.shot=.0
  g.confirmed=.0
- g.speed=0.
+ g.s=total_travel
+ g.speed=.0
+ g.cooldown=.0
  g.slide=.0
  g.ground=true
  g.chain=.0
@@ -89,6 +93,7 @@ func begin(fresh):
  health=4
  last_safe=.0
  fight.reset(fresh)
+ bells.reset(fresh)
  group.reset(fresh)
  g.switch("ready")
  preview(.0,true)
@@ -100,6 +105,7 @@ func preview(dt,snap=false):
 func score_move(type,weight):
  eyes.event(type,weight)
  match type:
+  "arrival":bells.arrive()
   "jump":g.sound.play("leap",.41,1.17)
   "bound","vault","kick","climb","rebound","thread","roll","wall":
    g.sound.play("paw" if type in ["wall","vault","climb"] else "rush",.51,1.19)
@@ -143,6 +149,7 @@ func drive(real,move):
  if g.dash_buf>.0:body.dash_request()
  g.jump_buf=.0
  g.dash_buf=.0
+ bells.before(dt)
  body.drive(dt,move,g.aim.x,g.jump_down,g.low,g.fluid,g.howl>.0)
  for event in body.events:score_move(event[0],event[1])
  g.speed=body.v.length()
@@ -160,6 +167,7 @@ func drive(real,move):
  g.relics.tick(dt)
  group.track(dt)
  eyes.update(dt,real)
+ bells.update(dt)
  fight.update(dt,true)
  if g.state=="run":fight.cast()
  finest=maxi(finest,g.combo)

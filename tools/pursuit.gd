@@ -141,6 +141,14 @@ func next(dt):
  var change=angle_difference(g.aim.x,yaw)
  g.aim.x+=clampf(change*(1.-exp(-dt*(22. if aim else 14.))),-dt*5.8,dt*5.8)
  g.aim.y=clampf(g.aim.y,-1.42,1.37)
+ # Take the first bell in the Harbor on the clockwise run only.
+ if stage==1 and index==0 and lane==ROUTES[1] and b.p.y<68. and b.p.y>57.6 and !b.rope:
+  var bell=h.bells.sites[0]
+  var line=bell.point-g.camera.position
+  g.aim.x=atan2(line.x,-line.z)
+  g.aim.y=-atan2(line.y,flat(line).length())
+  h.bells.request=.13
+  g.jump_buf=.0
  if g.spirit>=100. and g.elapsed>7. and !g.in_focus:g.power()
  g.clock+=dt
  var before=h.health
@@ -148,7 +156,7 @@ func next(dt):
  if verbose:
   if before>h.health:print("  hit ",g.elapsed," at ",b.position()," hp=",h.health)
   for e in b.events:
-   if e[0] in ["jump","wall","roll","slide","vault","thread","block","dash"]:
+   if e[0] in ["jump","wall","roll","slide","vault","thread","block","dash","pull","arrival"]:
     print("   ",e[0]," ",b.position())
   if g.test.has("detail") and floori(g.elapsed*10.)>current:
    current=floori(g.elapsed*10.)
@@ -157,7 +165,7 @@ func next(dt):
 func summary():
  var b=h.body
  var grounded=100.*b.grounded_time/maxf(.00001,b.grounded_time+b.air_time)
- print("HUNT END stage=%d %s %s order=%s distance=%d m time=%.2f hits=%d/%d kills=%d hp=%d jumps=%d slides=%d steps=%d walls=%d stops=%d ground=%.2f%% longest=%.2f"%( [stage,g.state,death,str(h.progress),g.s,g.elapsed,h.fight.hits,h.fight.shots,g.kills,h.health,b.jumps,b.slides,b.vaults,b.walls,b.impacts,grounded,b.longest_air]))
+ print("HUNT END stage=%d %s %s order=%s distance=%d m time=%.2f hits=%d/%d kills=%d hp=%d jumps=%d slides=%d steps=%d walls=%d stops=%d pulls=%d parries=%d ground=%.2f%% longest=%.2f"%( [stage,g.state,death,str(h.progress),g.s,g.elapsed,h.fight.hits,h.fight.shots,g.kills,h.health,b.jumps,b.slides,b.vaults,b.walls,b.impacts,b.pulls,h.fight.counters,grounded,b.longest_air]))
  if g.state!="won":
   print("  where ",b.position()," next=",index," point=",lane[index]," velo=",b.v)
   for obj in h.map.near(b.p):

@@ -108,6 +108,23 @@ func bridge(p:Vector2,w:float,length:float,h:float,a=.0):
   prism(at-UP*.41,Vector3(w+.46,.217,.233),WOOD,a)
   if j%2==1:prism(at+UP*.015,Vector3(w-.351,.06,.115),DECK,a)
 
+func yoke(base:Vector3,a:float):
+ var u=along(a)
+ var top=base+UP*5.29
+ for d in [-1.,1.]:
+  var foot=base+u*d*2.69
+  block(plane(foot),Vector2(.29,.38),base.y-.11,top.y,a,"pillar",TEAL)
+  if !visuals:continue
+  prism(foot+UP*.26,Vector3(.61,.56,.72),STONE,a)
+  prism(foot+UP*.57,Vector3(.44,.12,.51),BRASS,a)
+  beam(foot+UP*4.,top-u*d*1.48+u*d*2.69,.19,.18,TEAL)
+  standard(foot+UP*4.9+u*d*.51,.67,2.37,a,true)
+  beam(top+u*d*2.7,top+u*d*3.59+UP*.39,.21,.27,BRASS)
+ prism(top,Vector3(6.85,.254,.58),TEAL,a)
+ prism(top+UP*.12,Vector3(6.92,.132,.62),BRASS,a)
+ prism(top+UP*.246,Vector3(6.96,.121,.647),SNOW,a)
+ prism(top-UP*.28,Vector3(5.61,.093,.44),RED,a)
+
 func rail(p:Vector2,width:float,a=.0,h=1.09,base=.0):
  var b=block(p,Vector2(width,.565),base-.073,base+h,a,"vault",WOOD)
  if !visuals:return

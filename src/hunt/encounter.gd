@@ -28,6 +28,7 @@ var phase_time=0.
 var shots=0
 var hits=0
 var stopped=0
+var counters=0
 var charges=[]
 var last_flash=Vector3.ZERO
 var pulse=0.
@@ -48,7 +49,7 @@ func _init(level):
  rng.seed=23061+world.stage
  mat=g.models.shader("seal",{"frost":g.models.grain})
  pillar=g.models.shader("beacon",{"veil":g.models.grain})
- disk=g.models.shader("strike")
+ disk=g.models.shader("strike",{"dust":g.models.grain})
  home=Layout.EXITS[world.stage]
  for origin in Layout.SCOUTS[world.stage]:make_shrine(origin)
  for data in Layout.BARRIERS[world.stage]:make_curtain(data)
@@ -173,6 +174,7 @@ func reset(fresh):
   shots=0
   hits=0
   stopped=0
+  counters=0
   phase_time=0.
   first_clear=false
   for v in shrines:
@@ -238,6 +240,7 @@ func update(dt,live):
  var pos=world.body.position()
  mat.set_shader_parameter("clock",t)
  pillar.set_shader_parameter("clock",t)
+ disk.set_shader_parameter("clock",t)
  arrow_left=maxf(.0,arrow_left-dt)
  pulse=maxf(.0,pulse-dt*2.23)
  announce=maxf(.0,announce-dt)
@@ -360,6 +363,7 @@ func bird(v,dt,live):
    effects.burst(hit,"rune",14)
    g.pack.mist_burst(hit,6,.92)
    flare_at(hit,false)
+   if stop>.94 and deflect(v,landing):return
    if stop>.94 and (player-landing).length()<(3.09 if duel else 2.54) and player.y<landing.y+1.13:
     damage(place)
    elif player.distance_to(landing)<9.2:
@@ -376,6 +380,23 @@ func bird(v,dt,live):
  v.node.scale=Vector3.ONE*size*(1.-v.hot*.126)
  v.node.set_instance_shader_parameter("charge",minf(1.21,.28+float(v.pounce>.0)*.59+v.hot*.43))
  v.point=v.node.position
+# The last instant of an incoming strike can be turned back. Its flight
+# still has to be unobstructed from the runner's new position.
+func deflect(v,landing):
+ if world.stage!=2 or g.dash<=.0:return false
+ var chest=world.body.position()+UP*.78
+ if chest.distance_to(landing)>9.4 or world.map.ray(chest,v.point)<.98:return false
+ counters+=1
+ effects.ray(chest,v.point,"wind",.264)
+ effects.burst(chest,"rune",13)
+ g.safety=maxf(g.safety,.48)
+ g.confirmed=.139
+ g.sound.play("bronze",.264,1.78)
+ g.reward(316,11.)
+ strike(v,6 if v.king else 3,v.point)
+ if !goal.visible:g.toast("DEFLECT",.93)
+ return true
+
 func damage(from):
  if g.safety>0. or g.howl>.0 or g.dash>.0:return
  hit_from=from

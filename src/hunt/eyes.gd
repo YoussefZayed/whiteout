@@ -75,6 +75,7 @@ func event(type,weight):
    jolt_rate-=1.22*weight
    front=maxf(.0,weight-.38)
   "wall":jolt_rate+=.43
+  "pull":jolt_rate+=.247
   "slide","roll":plant=.82
 func cast():
  strike=1.
@@ -109,6 +110,7 @@ func update(dt,real,snap=false):
  g.wall_roll=lerpf(g.wall_roll,body.wall_side,b*.68)
  g.stride_mix=running
  var charge=clampf(body.dash/.129,.0,1.)
+ if body.rope:charge=.92
  var shock=body.crush
  var stance=1.114-.649*slide
  var pulse=sin(t*2.4)*.008*(1.-smoothstep(.05,.46,pace))
@@ -146,6 +148,7 @@ func update(dt,real,snap=false):
   var sign0=2.*j-1.
   var brace=maxf(.0,g.wall_roll*sign0)
   var gesture=strike if sign0==hand else .0
+  if body.rope and j==1:gesture=maxf(.93,gesture)
   var beat=cos(stride+.93*j)
   var plant_cycle=clampf(.58+.51*beat,0.,1.)
   var step_lift=plant_cycle*running*maxf(h,.42+.442*absf(lean))

@@ -34,11 +34,14 @@ func briefing():
  u.cap("PACK HUNT     /     %02d     /     "%(i+1)+H.REGION[i],left,bottom-278,GOLD,0,17,4)
  u.face(H.NAMES[i],left-3,bottom-178,73)
  var label0="Shoot red ice, then reach each wolf. Rescue all %d in any order."%f.shrines.size()
+ if i==1:label0="Aim at a blue bell and press E to cross the ice. Rescue all four wolves in any order."
+ if i==2:label0="Dash as a strike lands to send it back. Save all five wolves, then break the crown."
  if h.found>0:
   label0="At the last rescue. %d wolves still need you."%(f.shrines.size()-h.found)
   if h.found==f.shrines.size():label0="Break the storm crown above the central gate." if f.king and f.king.active else "Bring the pack to the golden gate."
  u.text(label0,left,bottom-118,25)
  var tips=[["WASD","Move"],["MOUSE","Look"],["SPACE","Jump"],["SHIFT","Slide"],["LMB","Cast"],["RMB","Dash"],["TAB","Map"]]
+ if i>0:tips.insert(6,["E","Bell pull"])
  var x=left
  for pair in tips:
   u.text(pair[0],x,bottom,19,GOLD,0,u.FONT,1)
@@ -182,8 +185,23 @@ func sight():
     var p=center+Vector2((n-(target.max_hp-1)*.5)*gap,31.)
     u.draw_circle(p,3.2,Color(DEEP,.76))
     if n<target.hp:u.draw_circle(p,2.2,GOLD)
+func pull_cue():
+ var station=h.bells.selected
+ if !station or b.rope:return
+ var location=g.camera.unproject_position(station.point)-u.pad
+ var d=b.position().distance_to(station.landing)
+ var ring=clampf(1420./d,18.,154.)*.604+8.
+ for j in 4:
+  var phi=j*PI*.5
+  u.draw_arc(location,ring,phi-.39,phi+.39,10,Color(DEEP,.64),5.21,true)
+  u.draw_arc(location,ring,phi-.39,phi+.39,10,TEAL,2.1,true)
+ if g.hud_mode!=1:
+  var y=location.y-ring-18.
+  if y<137.:y=location.y+ring+37.
+  faint("E    PULL",location.x,y,20,TEAL,1.,1,2)
 func hazard():
  var strength=0.
+ var counter=.0
  for v in f.charges:
   var frac=clampf(v.pounce/v.window,.0,1.)
   var direction=v.point-b.position()
@@ -194,7 +212,15 @@ func hazard():
   var width=6.+(1.-frac)*7.
   u.draw_polyline(PackedVector2Array([pos+perp*width,pos+dir*9.,pos-perp*width]),Color(DEEP,.647),6.,true)
   u.draw_polyline(PackedVector2Array([pos+perp*width,pos+dir*9.,pos-perp*width]),RED,3.3,true)
-  if v.lock.position.distance_to(b.position())<3.05:strength=maxf(strength,1.-frac)
+  var distance=v.lock.position.distance_to(b.position())
+  if distance<3.05:strength=maxf(strength,1.-frac)
+  if h.stage==2 and v.pounce<.27 and g.cooldown<=.0 and distance<9.4:
+   counter=maxf(counter,1.-frac)
+ if counter>.0:
+  var spread=95.*(1.-counter)
+  faint("RMB    DEFLECT",960.,694.,18,GOLD,1.)
+  u.line(960.-spread,708.,960.+spread,708.,GOLD,4.)
+  return true
  if strength>.34:
   var spread=95.*(1.-strength)
   faint("DODGE",960.,694.,18,MILK,.97)
@@ -224,6 +250,7 @@ func vitals():
  u.line(r-143.*value,y+17.,r,y+17.,Color(GOLD,show),3.)
  faint("RMB   DASH" if ready else "DASH    %.1f"%g.cooldown,r,y-47.,16,MILK if ready else MUTE,show,2)
 func mentor():
+ if b.rope:return ""
  # Predict contact along velocity and leave the rest of the view clear.
  if b.wall!=null:return "RELEASE    KICK OFF"
  if g.target!=null and g.target.kind in ["raven","king"]:return "LMB    CAST" if !g.firing else ""
@@ -252,7 +279,8 @@ func mentor():
   var along=1.
   while along<travel:
    var next=b.p+direction*along
-   if h.map.ground_at(next)<-.1 and h.map.surface(next,b.y+.5)<b.y-6.:return "SPACE    JUMP"
+   if h.map.ground_at(next)<-.1 and h.map.surface(next,b.y+.5)<b.y-6.:
+    return "E    BELL PULL      /      SPACE    JUMP" if h.bells.selected else "SPACE    JUMP"
    for it in h.map.near(next):
     if !it.enabled or it.bottom>b.y+1.46:continue
     var local=it.local(next)
@@ -303,6 +331,10 @@ func draw_map(center,size,live=true):
   var y=span.axis_z()*maxf(span.extent.y*scale,1.4)
   var points=PackedVector2Array([pt-x-y,pt+x-y,pt+x+y,pt-x+y])
   u.draw_colored_polygon(points,pair[1])
+ for site in h.bells.sites:
+  var p=center+Vector2(site.point.x,site.point.z)*scale
+  u.draw_circle(p,5.2,Color(INK,.93))
+  u.draw_arc(p,4.,.0,TAU,16,TEAL,1.9,true)
  for it in f.shrines:
   if it.visited:continue
   var where=center+Vector2(it.spot.x,it.spot.z)*scale
@@ -322,7 +354,9 @@ func draw_map(center,size,live=true):
  u.draw_colored_polygon(PackedVector2Array([here+dir*16.,here-dir*9.+across*10.,here-dir*4.,here-dir*9.-across*10.]),TEAL)
  if live:
   faint(H.NAMES[h.stage].to_upper(),center.x,origin.y-45.,25,MILK)
-  faint("RED    SEALS       /       GOLD    RAMPS       /       BLUE    YOU",center.x,origin.y+size+57.,16,MILK)
+  var key="RED    SEALS      /      GOLD    RAMPS      /      ARROW    YOU"
+  if h.stage>0:key+="      /      BLUE    BELLS"
+  faint(key,center.x,origin.y+size+57.,16,MILK)
 func hud():
  sync()
  if g.rear:return
@@ -330,6 +364,7 @@ func hud():
   draw_map(Vector2(960,540),794.)
   return
  sight()
+ pull_cue()
  var warning=hazard()
  if g.hud_mode==1:return
  compass()

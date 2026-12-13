@@ -16,6 +16,10 @@ const DASH_TIME=.157
 const DASH_CD=1.05
 
 var map
+var rope=null
+var pulls=0
+var pull_rest=.0
+var booked=null
 var p=Vector2.ZERO
 var v=Vector2.ZERO
 var y=.0
@@ -83,6 +87,37 @@ func flat()->Vector3:return Vector3(v.x,0.,v.y)
 func action(name:String,scale:float=1.):events.append([name,scale])
 func jump():jump_buffer=BUFFER
 func dash_request():dash_buffer=.14
+func tow(path):
+ booked=path
+
+func reel(dt:float,duck:bool):
+ var start=p
+ rope.elapsed=minf(rope.elapsed+dt,rope.span)
+ var point=rope.at(rope.elapsed/rope.span)
+ var vec=Vector2(point.x,point.z)
+ v=(vec-p)/dt
+ vy=(point.y-y)/dt
+ p=vec
+ travel+=p.distance_to(start)
+ y=point.y
+ air+=dt
+ air_time+=dt
+ longest_air=maxf(longest_air,air)
+ jump_buffer=maxf(.0,jump_buffer-dt)
+ dash_buffer=maxf(.0,dash_buffer-dt)
+ compressed=move_toward(compressed,.0,dt*4.8)
+ if rope.elapsed>=rope.span:
+  v=rope.dir*minf(33.,29.7+boost*.56)
+  rope=null
+  vy=.0
+  air=.0
+  ground=true
+  crush=.57
+  rebound=.16
+  action("land",.63)
+  action("arrival")
+  if duck:start_slide(true)
+
 func lift(height:float):
  vy=height
  ground=false
@@ -157,6 +192,7 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
  var start=p
  var feet=y
  cooldown=maxf(.0,cooldown-dt)
+ pull_rest=maxf(.0,pull_rest-dt)
  slide_rest=maxf(.0,slide_rest-dt)
  wall_rest=maxf(.0,wall_rest-dt)
  kick_left=maxf(.0,kick_left-dt)
@@ -169,6 +205,38 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
  crush=move_toward(crush,.0,dt*4.6)
  pull=lerpf(pull,.0,1.-exp(-dt*18.))
  dash=maxf(.0,dash-dt)
+ if booked:
+  if pull_rest<=.0:
+   rope=booked
+   pull_rest=1.05
+   wall=null
+   wall_side=.0
+   dash=.0
+   dash_buffer=.0
+   rebound=.0
+   ground=false
+   grounded_for=.0
+   air=.0
+   jump_fuel=.0
+   jump_buffer=.0
+   sliding=false
+   crouched=false
+   coyote=.0
+   tunnel=null
+   shoulder=null
+   pulls+=1
+   action("pull")
+  booked=null
+ if rope:
+  if (duck and !was_low and rope.elapsed>.046) or dash_buffer>.0 and cooldown<=.0:
+   # Dive or dash out of a pull. Never inherit the cable's upward speed.
+   rope=null
+   vy=minf(vy,.0)
+   v=v.limit_length(33.4)
+  else:
+   reel(dt,duck)
+   was_low=duck
+   return
  var speed=v.length()
  var crouch_forced=map.ceiling_at(p,y,RAD)<y+TALL
  if crouch_forced:jump_buffer=.0

@@ -1,0 +1,108 @@
+extends RefCounted
+## Reproduce state transitions that are rare on a successful run.
+const Tether=preload("res://src/hunt/tether.gd")
+var passed=0
+var failed=0
+var world
+var fight
+var g
+func expect(predicate,label):
+ if predicate:passed+=1
+ else:
+  failed+=1
+  push_error("PACK CHECK FAILED district %d • %s"%[world.stage,label])
+
+func bells():
+ for item in world.bells.sites:
+  var at=item.landing
+  var center=Vector2(at.x,at.z)
+  var map=world.map
+  expect(absf(map.surface(center)-at.y)<.09,"bell %d has a solid landing"%item.id)
+  var approaches=0
+  for i in 16:
+   var p=center+Vector2.UP.rotated(i*TAU/16.)*20.
+   var floor_y=map.surface(p)
+   if floor_y<-.01 or floor_y>at.y+3.:continue
+   var from=Vector3(p.x,floor_y,p.y)
+   if map.ray(from+Vector3.UP,item.point)<.995:continue
+   if Tether.new(from,at).clear(map):approaches+=1
+  expect(approaches>0,"bell %d has a clear line at 20 m"%item.id)
+
+func save():
+ var first=fight.shrines[0]
+ var shield=fight.curtains[0]
+ fight.strike(shield,shield.max_hp,shield.point)
+ expect(!shield.active and !shield.block.enabled,"removed ice cannot block the run")
+ fight.strike(first,first.max_hp,first.point)
+ expect(!first.active and !first.visited and !world.found,"breaking a seal alone never counts as a rescue")
+ world.body.p=Vector2(first.spot.x,first.spot.z)
+ world.body.y=first.spot.y
+ fight.update(.016,true)
+ expect(world.found==1 and world.progress==[0] and first.visited,"first rescue sets a checkpoint")
+ var keep=g.score
+ g.elapsed=10.
+ world.begin(false)
+ expect(world.found==1 and world.progress==[0] and !first.active,"rescue persists")
+ expect(world.body.position().distance_to(first.spot)<.16,"retry at wolf")
+ expect(is_equal_approx(g.elapsed,13.) and g.score==keep and world.health==4,"retry costs three seconds and refills health")
+ expect(!shield.block.enabled and !shield.active,"ice stays open")
+ for i in range(1,fight.shrines.size()):
+  var v=fight.shrines[i]
+  fight.strike(v,v.max_hp,v.point)
+  fight.rescue(v)
+ if fight.king:
+  expect(fight.king.active and !fight.goal.visible,"king guards gate")
+  fight.strike(fight.king,6,fight.king.point)
+  world.begin(false)
+  expect(fight.king.active and fight.king.hp==20,"keep boss damage")
+  fight.strike(fight.king,20,fight.king.point)
+  world.begin(false)
+  expect(!fight.king.active and fight.king.hp==0,"boss stays defeated")
+ expect(fight.goal.visible,"all wolves needed to return")
+ world.begin(true)
+ expect(!fight.goal.visible and world.found==0 and first.active and !first.visited and shield.active and shield.block.enabled and g.s==0.,"restart with a clean district")
+ expect(g.score==0 and g.elapsed==0. and fight.hits==0 and fight.charges.is_empty(),"restart clears run statistics")
+ if fight.king:expect(!fight.king.active and fight.king.hp==26,"king rearmed on full restart")
+
+func strikes():
+ var it=fight.birds[0]
+ var feet=world.body.position()
+ var from=feet+Vector3(0.,3.,-2.)
+ it.point=from
+ it.node.position=from
+ g.dash=.0
+ expect(!fight.deflect(it,feet),"a dodge requires an active dash")
+ g.dash=.12
+ expect(!fight.deflect(it,feet+Vector3.RIGHT*14.),"distant strikes cannot be returned")
+ var health=world.health
+ fight.damage(from)
+ expect(world.health==health,"dash protects from a hit")
+ if world.stage==2:
+  it.lock.position=feet
+  it.pounce=.002
+  it.window=.96
+  it.lock.visible=true
+  fight.charges.append(it)
+  fight.bird(it,.011,true)
+  expect(!it.active and it.hp==0 and fight.counters==1,"perfect dodge returns the strike")
+  expect(!it.lock.visible and fight.charges.is_empty(),"counter disarms the marker")
+ else:expect(!fight.deflect(it,feet),"deflection unlocks at the Keep")
+ g.dash=.0
+ g.safety=.0
+ fight.damage(from)
+ fight.damage(from)
+ expect(world.health==health-1,"brief immunity after damage")
+
+func run(game):
+ g=game
+ for i in 3:
+  if i!=0:g.load_level(6+i)
+  world=g.hunt
+  fight=world.fight
+  bells()
+  g.activate()
+  strikes()
+  world.begin(true)
+  g.activate()
+  save()
+ print("PACK CHECKS %d passed  %d failed"%[passed,failed])

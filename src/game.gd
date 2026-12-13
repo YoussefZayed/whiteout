@@ -467,7 +467,11 @@ func _input(ev):
     KEY_SPACE:
      if state=="ready":activate()
      jump_buf=.171
-    KEY_E:dash_buf=.15
+    KEY_E:
+     if hunt and stage>0:
+      if state=="ready":activate()
+      hunt.bells.request=.18
+     else:dash_buf=.15
     KEY_Q:power()
     KEY_H:
      hud_mode=(hud_mode+1)%3
@@ -496,6 +500,8 @@ func _input(ev):
     firing=ev.pressed
     if firing:to_shoot=true
    if ev.button_index==MOUSE_BUTTON_RIGHT and ev.pressed:dash_buf=.16
+   if ev.button_index==MOUSE_BUTTON_MIDDLE and ev.pressed and hunt and stage>0:
+    hunt.bells.request=.18
  else:
   if ev is InputEventMouseMotion:ui.hover(ev.position)
   if ev is InputEventMouseButton and ev.pressed and ev.button_index==MOUSE_BUTTON_LEFT and ready_delay<=0.:ui.click(ev.position)

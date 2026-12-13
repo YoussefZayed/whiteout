@@ -16,7 +16,7 @@ var was_focus=false
 var tempo=1.
 const SCORES=["summit","chase","eclipse","chase_flow","eclipse_flow"]
 const BEDS=["wind","pressure","storm","aether","ski"]
-const VOICES=["step0","step1","step2","step3","step4","step5","land","breath","pass0","pass1","boost","suspend","cry","paw","shot","break","hit","leap","rush","light","tick","chime","lost","howl"]
+const VOICES=["step0","step1","step2","step3","step4","step5","land","breath","pass0","pass1","boost","suspend","cry","paw","shot","break","hit","leap","rush","light","tick","chime","lost","howl","bronze"]
 func _ready():
  if muted:return
  var ceiling=AudioEffectHardLimiter.new()

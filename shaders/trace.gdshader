@@ -4,6 +4,7 @@ instance uniform float age=1.;
 instance uniform float hot;
 instance uniform float seed;
 instance uniform float breadth;
+instance uniform float silk=0.;
 varying float front;
 varying float trail;
 varying float strand;
@@ -36,4 +37,8 @@ void fragment(){
  vec3 fire=mix(vec3(.73,.077,.013),vec3(1.,.49,.09),body);
  ALBEDO=mix(fresh,fire,hot)*(broad*.19+body*(.51+2.97*head))*strand;
  ALPHA=trail*(segment+.35*head);
+ if(silk>.5){
+  ALBEDO=mix(vec3(.03,.56,.72),vec3(.39,1.04,1.47),body)*strand*(.5+head*2.5);
+  ALPHA=(body+.142*broad)*(.75+.25*sin(41.*UV.x-24.*front));
+ }
 }

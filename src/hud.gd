@@ -161,14 +161,16 @@ func panel():
     ["LMB","Break red ice and interrupt ravens. Reach the freed wolves."],
     ["SPACE","Tap to jump or vault. Hold to climb or run along a wall."],
     ["SHIFT   /   CTRL","Slide. Land low to roll. Shoot as you slide for double damage."],
-    ["RMB","Dash in your movement direction. Smash ice or dodge a strike."],
+    ["RMB","Dash to smash ice. In the Keep, dash on impact to deflect a strike."],
+    ["E","Aim at blue bells to pull across gaps in districts II and III."],
     ["F   /   Q","Hold F to focus. Spend a full spirit meter with Q to howl."],
     ["TAB   /   H","Hold Tab to see the district map. H cycles the display."],
     ["R   /   SHIFT + R","Retry from the last rescue or restart the district."],
     ["C   /   ESC","Check the pack behind you or pause. F11 toggles fullscreen."]]
   for j in rows.size():
-   text(rows[j][0],x,351+j*47,19,GOLD,0,FONT,1)
-   text(rows[j][1],x+228,351+j*47,21)
+   var row_y=351+j*(44 if show_hunt else 47)
+   text(rows[j][0],x,row_y,19,GOLD,0,FONT,1)
+   text(rows[j][1],x+228,row_y,21)
   if show_hunt:
    text("Every rescue is a checkpoint. Bring the pack to the central golden gate.",x,832,22,TEAL)
    text("The Sky Keep has one last guardian. Defeat it to open the gate.",x,872,21,MUTE)

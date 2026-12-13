@@ -1,5 +1,6 @@
 extends SceneTree
 const Terrain=preload("res://src/hunt/space.gd")
+const Tether=preload("res://src/hunt/tether.gd")
 const Motor=preload("res://src/hunt/motor.gd")
 var body
 var place
@@ -133,6 +134,36 @@ func check():
  play(.3,Vector2.UP,0.,true)
  play(.22,Vector2.UP,0.,false,true)
  expect(body.ground and body.sliding and events.has("roll"),"landing roll")
+ reset()
+ place.voids=[Rect2(-3,-19,6,8)]
+ place.insert(Vector2(0,-26),Vector2(10,12),-.3,4.5,.0,"house")
+ var route=Tether.new(Vector3.ZERO,Vector3(0.,4.5,-23.))
+ expect(route.clear(place),"rope over void and roof lip")
+ var post=place.insert(Vector2(0,-9),Vector2(.42,.71),-.3,8.,.65,"pillar")
+ expect(!route.clear(place),"reject string through post")
+ post.enabled=false
+ var beam=place.insert(Vector2(.0,-7.),Vector2(8.,.393),4.31,6.71,.5,"lintel")
+ expect(!route.clear(place),"reject overhead beam in arc")
+ beam.enabled=false
+ var bad=Tether.new(Vector3.ZERO,Vector3(0,0,-15.))
+ expect(!bad.clear(place),"reject landing in channel")
+ body.tow(route)
+ play(.437)
+ expect(body.ground and is_equal_approx(body.y,4.5) and body.p.y<= -23.,"plant on elevated roof")
+ expect(body.pulls==1 and body.pull_rest>.56 and body.v.y< -26.,"keep speed from pull")
+ expect(body.longest_air<.445 and events.has("arrival"),"short pull duration")
+ reset()
+ body.tow(Tether.new(Vector3.ZERO,Vector3(0,0,-22.)))
+ play(.117)
+ play(.321,Vector2.UP,.0,false,true)
+ expect(body.rope==null and body.ground and body.p.y> -20.,"dive out of pull")
+ reset()
+ body.tow(Tether.new(Vector3.ZERO,Vector3(0,0,-22.)))
+ play(.092)
+ body.dash_request()
+ play(.151,Vector2.RIGHT)
+ expect(body.rope==null and body.v.x>35.,"dash out of pull")
+
 func _initialize():
  for fps in [24,30,60,90,120,144,165,240]:
   rate=fps
