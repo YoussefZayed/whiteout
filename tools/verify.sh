@@ -28,6 +28,10 @@ printf '%s\n' "$systems"
 grep -Eq '^PACK CHECKS [0-9]+ passed  0 failed' <<<"$systems"
 if grep -q 'ERROR' <<<"$systems"; then exit 1; fi
 for district in {0..2}; do
+  ghost=$("$engine" --headless -- huntcheck "$district" "$rate" ghostcheck 2>&1)
+  printf '%s\n' "$ghost"
+  grep -Eq '^GHOST CHECKS [0-9]+ passed  0 failed' <<<"$ghost"
+  if grep -q 'ERROR' <<<"$ghost"; then exit 1; fi
   for order in main reverse roofs; do
     log=$("$engine" --headless -- huntcheck "$district" "$rate" "$order" 2>&1)
     printf '%s\n' "$log"

@@ -283,6 +283,7 @@ func rescue(v):
  v.bond.visible=false
  v.slot=world.found
  world.found+=1
+ world.ghost.rescue()
  world.progress.append(v.index)
  world.spawn=v.spot+UP*.12
  world.heading=atan2(home.x-v.spot.x,v.spot.z-home.z)

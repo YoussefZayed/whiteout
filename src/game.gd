@@ -520,6 +520,10 @@ func _input(ev):
    frames.stats=!frames.stats
    ui.queue_redraw()
    return
+  if ev.keycode==KEY_G and hunt and state in ["run","ready","pause","won"]:
+   hunt.ghost.toggle()
+   ui.queue_redraw()
+   return
   if ev.keycode==KEY_P:
    choose_graphics(frames.previous if quality in [Pacer.PERFORMANCE,Pacer.LOW] else Pacer.PERFORMANCE)
    save_game()

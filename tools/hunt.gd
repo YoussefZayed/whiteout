@@ -14,6 +14,9 @@ func run(g):
  if g.test.has("systems"):
   load("res://tools/pack_checks.gd").new().run(g)
   return
+ if g.test.has("ghostcheck"):
+  await load("res://tools/ghost_checks.gd").new().run(g,int(g.test[2]))
+  return
  if g.test.has("huntcheck"):
   var pilot=load("res://tools/pursuit.gd").new(g,int(g.test.has("reverse")))
   var success=await pilot.trial(float(g.test[2]))
@@ -56,6 +59,14 @@ func run(g):
 # Render the real camera on a sample of frames, simulating at 60 Hz.
 # Draw extra frames before each sample to prime velocity and exposure.
 func sample_play(g,path):
+ if g.test.has("race"):
+  RenderingServer.set_render_loop_enabled(false)
+  var record=load("res://tools/pursuit.gd").new(g,0)
+  await record.trial(60.)
+  print("RECORDED ",g.hunt.ghost.duration()," s")
+  g.restart()
+  g.hunt.ghost.toggle()
+  g.frames.notice_age=.0
  var script=load("res://tools/pursuit.gd").new(g,int(g.test.has("reverse")))
  if g.test.has("technique"):script=load("res://tools/technique.gd").new(g)
  var samples=g.test[3].split(",")
@@ -73,10 +84,14 @@ func sample_play(g,path):
   RenderingServer.force_draw(false,dt)
   await tree.process_frame
  var log=FileAccess.open(path+"play.csv",FileAccess.WRITE)
+ var bench=FileAccess.open(path+"frames.csv",FileAccess.WRITE) if monitor else null
+ if bench:bench.store_line("frame,ms,simulation_ms,draws,primitives,x,z,shots,health,saved")
  log.store_line("frame,x,y,z,yaw,pitch,speed,health,found,score,aim,move,grounded")
  if g.test.has("clear"):g.hud_mode=1
  g.ui.visible=!g.test.has("clean")
  g.activate()
+ if g.test.has("chaseghost"):
+  for j in 13:g.hunt.drive(dt,Vector2.ZERO)
  var last=Time.get_ticks_usec()
  var simulation=.0
  var draw=.0
@@ -87,7 +102,8 @@ func sample_play(g,path):
   g.ui.queue_redraw()
   g.sound.mix_game(g,dt)
   var b=g.hunt.body
-  simulation+=Time.get_ticks_usec()-start
+  var elapsed=Time.get_ticks_usec()-start
+  simulation+=elapsed
   log.store_line("%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%s,%s,%s"%[j,b.p.x,b.y,b.p.y,g.aim.x,g.aim.y,g.speed,g.hunt.health,g.hunt.found,g.score,g.target.kind if g.target else "",g.note if g.note_left>.0 else "",b.ground])
   var frame=roundi(float(samples[index])*hz)
   var drawing=monitor or frame-j<=5
@@ -95,6 +111,7 @@ func sample_play(g,path):
    await tree.process_frame
    RenderingServer.force_draw(false,dt)
   if monitor:
+   bench.store_line("%d,%.4f,%.4f,%d,%d,%.2f,%.2f,%d,%d,%d"%[j,(Time.get_ticks_usec()-start)*.001,elapsed*.001,Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),b.p.x,b.p.y,g.hunt.fight.shots,g.hunt.health,g.hunt.found])
    draw+=RenderingServer.viewport_get_measured_render_time_cpu(vp)
    gpu+=RenderingServer.viewport_get_measured_render_time_gpu(vp)
    if j%60==59:
@@ -112,6 +129,7 @@ func sample_play(g,path):
   if g.state in ["won","lost"] or !script.death.is_empty():break
   if j%6==0 and !drawing:await tree.process_frame
  log.close()
+ if bench:bench.close()
  script.summary()
  RenderingServer.set_render_loop_enabled(true)
 

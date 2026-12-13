@@ -195,7 +195,7 @@ func panel():
    text(rows[j][1],x+228,row_y,21)
   if show_hunt:
    text("Every rescue is a checkpoint. Bring the pack to the central golden gate.",x,832,22,TEAL)
-   text("The Sky Keep has one last guardian. Defeat it to open the gate.",x,872,21,MUTE)
+   text("Finish without retries or Assist. Press G to race your best time.",x,872,21,MUTE)
   else:
    text("Follow tracks to a drift. Hold Space beside a gold seam to wall-run.",x,845,21,TEAL)
    text("Leap high or slide low at forks. Leap on landing for a faster rebound.",x,880,21,TEAL)

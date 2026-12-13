@@ -80,7 +80,7 @@ func dress_town():
  decorating=false
  if world.stage==0:
   for cord in [[-8.43,4.15,67.,9.68,4.59,69.],[-8.,7.36,46.,9.3,4.89,52.],
-   [-43.,3.4,9.4,-48.,3.4,-5.4],[-42.,3.4,9.4,-39.,3.4,-5.4],
+   [-47.,3.4,9.4,-48.,3.4,-5.4],[-39.,3.4,9.4,-39.,3.4,-5.4],
    [-7.5,4.,-51.,18.5,6.12,-49.],[32.,4.1,15.3,33.,4.1,1.4],
    [44.,4.1,15.3,43.,4.1,1.4],[-82.,5.84,-9.6,-83.,3.4,12.5]]:
    garland(Vector3(cord[0],cord[1],cord[2]),Vector3(cord[3],cord[4],cord[5]))
@@ -181,10 +181,22 @@ func paper_lamp(p:Vector3,k:float):
  flares.append([p,k*.69])
 
 func garland(a:Vector3,b:Vector3):
- # These strings hang above normal head height even at their lowest point.
+ # Allow a full jump below the lowest lantern, including over a bridge.
  var n=roundi(a.distance_to(b)*.528)
+ var sag=clampf(a.distance_to(b)*.041,.36,.91)
+ var raise_by=.0
+ for j in range(1,n):
+  var r=float(j)/n
+  var point=a.lerp(b,r)-UP*sin(r*PI)*sag
+  var ground=terrain.surface(plane(point),7.61)
+  raise_by=maxf(raise_by,ground+4.29-point.y)
+ if raise_by>.0:
+  for base in [a,b]:
+   beam(base-UP*.12,base+UP*(raise_by+.116),.096,.089,WOOD)
+   prism(base+UP*(raise_by+.114),Vector3(.142,.116,.149),BRASS)
+  a+=UP*raise_by
+  b+=UP*raise_by
  var prev=a
- var sag=clampf(minf(a.y,b.y)-3.36,.23,1.13)
  for j in range(1,n+1):
   var r=float(j)/n
   var here=a.lerp(b,r)-UP*sin(r*PI)*sag

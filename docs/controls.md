@@ -8,23 +8,29 @@ Run as an arctic wolf. Use the keyboard and mouse on a desktop or laptop. The Li
 
 Start here for unrestricted movement and first-person aiming. Cross the village in any direction. A red column marks a wolf trapped in ice. Shoot the ice until it turns gold, then get close enough for the wolf to join you. Visit the other wolves in any order. Lead everyone to the central gate.
 
-In **Lantern Pass** the straight route to the first courtyard has three moves. Vault the timber, shoot or dash through the red ice and slide under the low beam. Take either of the ramps beside the start to approach from above. Hold **Tab** to locate the other roofs.
+In **Lantern Pass** try a three-move opening. Hold **W**, tap **Space** at the timber, fire at the red ice in mid-stride and slide under the low beam. At the courtyard, turn toward any red beacon. For a different first run, start with **A** or **D**, climb the side ramp and turn up the roof. The west side begins with a vault. The east side has a running jump between flagposts.
 
 | Input | Pack Hunt |
 | --- | --- |
 | W A S D | Sprint, strafe or backpedal relative to the camera. Release to stop. |
 | Mouse | Turn and aim freely. |
 | Left click | Hold to fire wind. A gold sight means a target is in range. A sliding or wall-running cast deals double damage. |
-| Right click or E | Dash in the direction you are moving. Dodge a strike or smash through red ice. |
-| Space | Tap to hop or vault a rail. Hold for a higher jump or to mantle an edge. |
+| Right click | Dash in the direction you are moving. Dodge a strike or smash through red ice. |
+| E or middle click | Aim at a blue bell in Glass Harbor or the Sky Keep to pull across a gap. Hold Shift to dive out or right click to redirect. E also dashes in Lantern Pass. |
+| X | Pivot 180 degrees. Keep holding W to carry momentum into the turn. Adjust your aim during the pivot. |
+| Space | Tap to hop or vault a rail. Hold for a higher jump. Run squarely into a low roof with W and Space held to scramble up. |
 | Hold Space beside a wall | Run along the wall. Release to kick off. Shift drops you. |
 | Space on landing | Rebound with extra speed. You can press just before touching down. |
 | Shift | Slide. Jump out of a slide to bound forward. Press in the air to dive, then hold to roll on landing. |
 | Tab | Hold for a map. In the pause menu you can study the same map with time stopped. |
 
-Ravens paint a red circle under you. Run out of it, dash through the impact or shoot the raven before it strikes. Every rescue restores a heart and sets a checkpoint. Every third raven gives another heart. **Glass Harbor** cuts channels through the ice. Hop them, run along a wall or take the bridges. **The Sky Keep** has a final guardian above the central gate.
+Ravens paint a red circle under you. Run out of it, dash through the impact or shoot the raven before it strikes. Every rescue restores a heart and sets a checkpoint. Every third raven gives another heart. **Glass Harbor** cuts channels through the ice. Hop them, run along a wall, take the bridges or pull toward a bell. In **The Sky Keep**, dash inside the circle just as a strike lands to return it. Break the crown of the final guardian above the central gate.
+
+**Roof gaps** are marked by paired flags, gold ends and a dashed line on the map. Carry speed, hold Space as you leave a gold edge and land on the far platform. A clean jump in either direction earns 440 base points, 18 spirit, an immediate dash refill and a tailwind. Each of the 24 crossings pays once per hunt. Taking a lower route still lets you finish.
 
 One star is for a finish. Two require a run without retries. For three, finish cleanly under the district time shown on the pause screen. A checkpoint retry keeps the pack and adds three seconds. Assist eases the aim and gives more protection after a hit. It limits awards to one star.
+
+**Race yourself** with **G**. Each district keeps your quickest unassisted route completed within ten minutes without retries. A translucent blue wolf replays it at the original pace, and the map shows its route. Each rescue compares times at the same number of saved wolves, even if you change the order. Your ghost cannot block a jump or take a hit. Recordings stay on this device. Press G again to hide the ghost.
 
 ## Avalanche chase
 
@@ -52,11 +58,15 @@ In **Sky Steps** land on all eight ice floes. Tap for short gaps, hold for longe
 | Q | When spirit is full, howl for three seconds of speed and protection. |
 | C | Look behind you. |
 | H | Cycle between Adaptive, Clear and Full displays. |
+| P | Switch to Performance graphics or return to your previous setting. |
+| V | Show frame rate, peak frame time and the 3D resolution scale. |
 | R | Retry the checkpoint. In Free run, return to your selected starting point. |
 | Shift + R | Restart the whole district or trail. |
 | Escape | Pause or return to the previous screen. |
 | F11 | Toggle fullscreen. |
 
-Link actions within 4.45 seconds to build a multiplier up to 3×. At high flow the stride quickens and the music builds. Camera motion, sensitivity, music and sound effects are adjustable in Settings. Ultra uses full resolution. For lower-powered machines, try Balanced or Performance.
+Link actions within 4.45 seconds to build a multiplier up to 3×. At high flow the stride quickens and the music builds. Camera motion, sensitivity, music and sound effects are adjustable in Settings.
+
+The browser starts on **Auto**, which reduces rendering work if the frame rate stays low. **Ultra** forces full resolution. **Balanced** retains shadows and a lighter shutter. **Performance** and **Low** reduce both scene detail and render resolution. The HUD stays sharp. For a slower laptop, open [Performance](https://whiteout-production.up.railway.app/?quality=performance) or [Low](https://whiteout-production.up.railway.app/?quality=low). The link only changes this session. After a new release, reload the page once for the latest files.
 
 Checkpoints last for the current run. Best scores, completed districts and preferences persist locally. In the browser, use the same site and profile to keep progress. Clearing site data removes those saves. The native game stores progress separately in `user://pack.cfg`, normally `~/.local/share/godot/app_userdata/Whiteout/pack.cfg` on Linux.

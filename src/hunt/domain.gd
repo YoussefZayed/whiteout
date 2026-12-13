@@ -16,6 +16,7 @@ var distance=0
 var endless=false
 var fight
 var group
+var ghost
 var bells
 var body
 var eyes
@@ -50,6 +51,7 @@ func build(game):
  fight=preload("res://src/hunt/encounter.gd").new(self)
  bells=preload("res://src/hunt/bells.gd").new(self)
  group=preload("res://src/hunt/packmates.gd").new(self)
+ ghost=preload("res://src/hunt/ghost.gd").new(self)
  g.sound.track("chase" if stage==0 else "eclipse")
  begin(true)
 func begin(fresh):
@@ -113,6 +115,7 @@ func begin(fresh):
  fight.reset(fresh)
  bells.reset(fresh)
  group.reset(fresh)
+ ghost.reset(fresh)
  g.switch("ready")
  preview(.0,true)
 func preview(dt,snap=false):
@@ -256,6 +259,7 @@ func drive(real,move):
  g.relics.tick(dt)
  group.track(dt)
  eyes.update(dt,real)
+ ghost.tick(real)
  bells.update(dt)
  fight.update(dt,true)
  if g.state=="run":fight.cast()
@@ -273,6 +277,7 @@ func finish():
  g.prefs.set_value("hunt_times",str(stage),minf(g.elapsed,g.prefs.get_value("hunt_times",str(stage),9999.)))
  g.hunt_open=maxi(g.hunt_open,mini(stage+1,2))
  g.hunt_choice=mini(stage+1,2)
+ ghost.finish()
  g.save_game()
  g.sound.play("chime",.77)
  g.sound.play("howl",.49)

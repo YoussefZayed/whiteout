@@ -51,6 +51,8 @@ func briefing():
   u.text(pair[1],x,bottom,21,MILK)
   x+=u.FONT.get_string_size(pair[1],HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+42.
  var right=u.right-97.
+ if h.ghost.duration()>.0:
+  u.cap("G   GHOST    "+("ON" if h.ghost.setting else "OFF")+"   /   "+u.format_time(h.ghost.duration()),right,bottom-148.,TEAL,2,16)
  u.cap("MOVE   TO   START",right,bottom-4,GOLD,2,24,4)
  u.line(right-286.,bottom+17.,right,bottom+17.,Color(GOLD,.36),1.35)
  u.line(right-286.,bottom+17.,right-286.+286.*(.63+.37*sin(g.clock*3.)),bottom+17.,GOLD,2.44)
@@ -75,6 +77,9 @@ func results():
  if won:detail="Assist limits the run to one star." if g.assisted else "Two stars for a clean run. Finish under %d seconds for three."%H.PAR[i]
  u.text(detail,x,524,22,MUTE)
  if won and !h.lines.is_empty():faint("ROOF GAPS    %d OF %d"%[h.cleared,h.lines.size()],x,571.,16,GOLD,1.,0)
+ if won and h.ghost.duration()>.0:
+  var ghost_label="NEW BEST TIME" if h.ghost.personal else "BEST TIME"
+  faint(ghost_label+"   "+u.format_time(h.ghost.duration())+"     /     G   GHOST "+("ON" if h.ghost.setting else "OFF"),x+259.,571.,16,TEAL,1.,0,1)
  if won:
   if i<2:u.button("hunt"+str(i+1),"Next district",x,623.,696.,81,H.NAMES[i+1])
   else:u.button("levels","Choose level",x,623.,696.,81,"ALL DISTRICTS OPEN")
@@ -152,17 +157,25 @@ func compass():
   var ratio=float(f.king.hp)/f.king.max_hp
   u.line(822.,top+67.,1098.,top+67.,Color(DEEP,.71),6.)
   u.line(822.,top+67.,822.+276.*ratio,top+67.,RED,3.)
- if g.elapsed<8. or g.hud_mode==2 or f.announce>.0:
+ var timed=g.elapsed<8. or g.hud_mode==2 or f.announce>.0 or h.ghost.showing
+ if timed:
   var active=objective()
   var text="FIND THE PACK" if active.is_empty() else "HOME TOGETHER" if f.goal.visible else "BREAK THE CROWN"
   faint(text,u.left+74.,top+3.,17,MILK,1.,0)
   faint("TAB    MAP",u.left+74.,top+40.,15,MUTE,.84,0)
   faint(u.format_time(g.elapsed),u.right-74.,top+3.,19,MILK,.97,2)
+  if h.ghost.showing:
+   var tale=h.ghost
+   var ahead=tale.split<.0
+   var split=tale.split_age>.0
+   var word="GHOST    "+u.format_time(tale.duration())
+   if split:word="%.2f S    "%absf(tale.split)+("AHEAD" if ahead else "BEHIND")
+   faint(word,u.left+74.,top+75.,16,TEAL if ahead or !split else GOLD,.96,0)
  var count=f.shrines.size()
  var right=u.right-74.
  for j in count:
   var at=right-10.-(count-1-j)*28.
-  var y=top+(38. if g.hud_mode==2 or g.elapsed<8. or f.announce>.0 else .0)
+  var y=top+(38. if timed else .0)
   marker(Vector2(at,y),7.,GOLD if j<h.found else MILK,j<h.found)
  if g.hud_mode==2:
   faint("%06d"%g.score,right,top+86.,24,GOLD,1.,2)
@@ -371,6 +384,12 @@ func draw_map(center,size,live=true):
   var a=center+Vector2(line.a.x,line.a.z)*scale
   var z=center+Vector2(line.b.x,line.b.z)*scale
   u.draw_dashed_line(a,z,Color(GOLD,.31 if line.cleared else .99),1.89,3.6,true,true)
+ if h.ghost.showing:
+  var path=h.ghost.route(center,scale)
+  if path.size()>1:u.draw_polyline(path,Color(TEAL,.69),1.88,true)
+  var at=center+h.ghost.location*scale
+  u.draw_circle(at,7.5,Color(DEEP,.79))
+  u.draw_arc(at,5.8,.0,TAU,21,TEAL,2.,true)
  for site in h.bells.sites:
   var p=center+Vector2(site.point.x,site.point.z)*scale
   u.draw_circle(p,5.2,Color(INK,.93))
