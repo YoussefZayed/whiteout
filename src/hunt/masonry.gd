@@ -14,6 +14,7 @@ const SEAM=9
 const STEEL=10
 const TEAL=11
 const LAMP=12
+const LAKE_ICE=13
 const UP=Vector3.UP
 const X=Vector3.RIGHT
 const Z=Vector3.BACK

@@ -280,7 +280,8 @@ func perimeter():
     tree(tip+dir.rotated(.9)*6.3,.91)
 func bake_valley():
  var edge=int(terrain.radius)
- var floor_mat=m.shader("ground",{"grain":m.grain,"ice":[.055,.67,.218][world.stage]})
+ var field=preload("res://src/hunt/streets.gd").new(terrain,world.stage,flares)
+ var floor_mat=m.shader("streets",{"grain":m.grain,"ice":[.055,.67,.218][world.stage]})
  var rough=FastNoiseLite.new()
  rough.seed=981+world.stage*21
  rough.frequency=.104
@@ -292,12 +293,12 @@ func bake_valley():
  for row in range(-edge,edge+1):
   for i in range(-edge,edge+1):
    var pp=Vector2(i,row)
-   var height=.081*rough.get_noise_2d(i,row)-.028
+   var height=field.depth(v.size(),rough.get_noise_2d(i,row))
    if terrain.ground_at(pp)<.0:height=-24.
    var id=v.size()
    v.append(Vector3(i,height,row))
    n.append(UP)
-   col.append(Color(smoothstep(edge-32.,edge,maxf(absf(i),absf(row))),0,0))
+   col.append(field.paint(id))
    if row>-edge and i>-edge:ids.append_array(PackedInt32Array([id-w-1,id-w,id,id-w-1,id,id-1]))
  for j in range(w,v.size()-w):
   if j%w!=0 and j%w!=w-1:n[j]=(v[j+w]-v[j-w]).cross(v[j+1]-v[j-1]).normalized()
@@ -333,7 +334,48 @@ func bake_valley():
   var depth=minf(pit.size.x,pit.size.y)
   for d in [-1.,1.]:
    var lip=pit.get_center()+axis.rotated(Q)*d*(depth*.5-.29)
-   for j in ceili(width*.48):
-    var pt=lip+axis*(j*2.06-width*.5)
-    var scale=Vector3(1.41,rng.randf_range(4.6,8.4),.56)
-    batch("serac"+str(2+j%2),Transform3D(basis(axis.angle()).scaled_local(scale),vec(pt)-UP*scale.y))
+   broken_ice(lip,axis,axis.rotated(Q)*-d,width)
+func broken_ice(lip:Vector2,axis:Vector2,inward:Vector2,length:float):
+ # Each flank has a continuous snow cornice. Broken shelves emerge just
+ # below the rim and tilt independently above the dark water.
+ var walk=vec(axis)
+ var n=vec(inward)
+ var start=vec(lip)-walk*length*.5
+ var offset=.0
+ var face=start
+ var heel=start-n*1.44
+ var step=start-UP*.36
+ var drop=start-UP*1.21
+ while offset<length:
+  var last=offset
+  offset=minf(length,offset+rng.randf_range(.67,2.29))
+  var pt=start+walk*offset
+  var peak=pt+n*rng.randf_range(-.34,.29)+UP*rng.randf_range(-.076,.023)
+  var foot=pt-n*rng.randf_range(1.42,1.94)-UP*.097
+  var notch=peak+n*rng.randf_range(-.03,.32)-UP*rng.randf_range(.17,.463)
+  var base=notch-n*rng.randf_range(.03,.32)-UP*rng.randf_range(.62,1.27)
+  var q=chunk(pt)
+  if n.cross(walk).y<.0:
+   q.add(foot,heel,face,peak,tone(SNOW))
+   q.add(peak,face,step,notch,tone(LAKE_ICE))
+   q.add(notch,step,drop,base,tone(LAKE_ICE,.82))
+  else:
+   q.add(heel,foot,peak,face,tone(SNOW))
+   q.add(face,peak,notch,step,tone(LAKE_ICE))
+   q.add(step,notch,base,drop,tone(LAKE_ICE,.82))
+  q.add(drop,base,base-UP*8.-n*.34,drop-UP*8.-n*.34,tone(LAKE_ICE,.53))
+  for j in rng.randi_range(0,3):
+   var p=notch.lerp(step,rng.randf())+n*.018
+   var stick=walk*rng.randf_range(.027,.091)
+   var drip=p-UP*rng.randf_range(.23,1.83)+n*.081
+   q.add(p-stick,p+stick,drip+stick*.044,drip-stick*.044,tone(LAKE_ICE))
+  if rng.randf()<.72:
+   var size=Vector3(rng.randf_range(.81,2.18),rng.randf_range(2.1,6.5),rng.randf_range(.46,.98))
+   var tilt=Basis(walk,rng.randf_range(-.17,.206))*Basis(n,rng.randf_range(-.25,.31))*basis(axis.angle())
+   var spike=peak-walk*((offset-last)*.5)+n*rng.randf_range(.0,.64)
+   var center=spike-UP*(size.y+rng.randf_range(.49,1.89))
+   batch("serac"+str(rng.randi_range(2,3)),Transform3D(tilt.scaled_local(size),center))
+  heel=foot
+  face=peak
+  step=notch
+  drop=base

@@ -17,6 +17,8 @@ var last_sample=.0
 var first_beat=true
 var entered=false
 var actors=[]
+var sprinting=[.0,.0]
+var ahead=[]
 func _init(world):
  level=world
  g=world.g
@@ -43,6 +45,8 @@ func reset(fresh):
  lead=.0
  traveled=.0
  last_position=level.body.position()
+ sprinting=[.0,.0]
+ ahead=[last_position,last_position]
  for j in actors.size():
   var wolf=actors[j]
   wolf.set_meta("phase",j*.157)
@@ -72,7 +76,8 @@ func track(dt):
  while wake.size()>89:wake.pop_front()
  if !free and g.state=="run":
   lead=move_toward(lead,1.,dt*3.61)
-  if p.z<level.start.z-42. or p.distance_to(leader.position)>17. or p.z>level.start.z+5.:free=true
+  var finish_line=[44.,40.,53.][level.stage]
+  if p.z<finish_line or p.distance_to(leader.position)>20. or p.z>level.start.z+5. or absf(p.x-level.start.x)>9.7:free=true
  if !free and !entered and traveled>.44:
   lead=.32
   entered=true
@@ -98,8 +103,16 @@ func track(dt):
    var on_path=maxf(0.,level.start.z-p.z)
    var at=level.start
    var z=at.z-on_path-4.73-lead*minf(4.7,on_path*.42)
-   var x=at.x-1.93+sin(on_path*.162)*.68
+   var previous=leader.position.z
    var jump_at=[70.,86.,-500.][level.stage]
+   if level.stage==1 and z<65.:jump_at=53.5
+   # Once the scout leaves the lip it finishes the arc, even if the
+   # player stops to aim. It never runs backwards over the crossing.
+   if !entered:z=at.z-4.73
+   else:
+    z=clampf(z,previous-41.*dt,previous)
+    if absf(previous-jump_at)<6.1:z=minf(z,previous-22.7*dt)
+   var x=at.x-1.93+sin((at.z-z)*.162)*.68
    if absf(z-jump_at)<6.1:
     flight=clampf((jump_at-z+6.1)/12.2,.0,1.)*.55
     at.y=1.79*sin(PI*flight/.55)
@@ -110,10 +123,11 @@ func track(dt):
    if level.stage==0 and z<56.:
     x-=(1.-smoothstep(46.,55.,z))*4.36
    if level.stage==1 and z<82.:
-    x-=smoothstep(0.,1.,clampf((82.-z)/8.,0.,1.))*3.52
+    x-=smoothstep(.0,1.,clampf((82.-z)/8.,0.,1.))*3.36*smoothstep(63.,70.,z)
+    x=lerpf(x,at.x-.85,1.-smoothstep(46.,61.,z))
    if level.stage==2 and z<73.:x-=smoothstep(0.,1.,clampf((73.-z)/8.,0.,1.))*3.61
    desired=Vector3(x,at.y,z)
-   rest=!entered
+   rest=!entered or (land and absf(previous-z)<.001)
   else:
    var sample=wake[0]
    for n in range(wake.size()-1,-1,-1):
@@ -137,6 +151,25 @@ func track(dt):
    if absf(h-next.y)<.56 and level.map.ray(desired+Vector3.UP*.63,next+Vector3.UP*.63)>=1.:
     desired=next
     desired.y=h
+   if slot<2 and !body.scramble and !body.rope and body.ground:
+    # The scout and first rescue take turns running alongside. Test
+    # their line at paw height so an overtake cannot cut across a void.
+    var phase=sin(t*.96-.79+slot*PI)
+    var wanted=clampf((phase+.26)*1.2,.0,1.)
+    var pace=body.v.length()
+    var forward=body.v.normalized()
+    var side=Vector2(-forward.y,forward.x)*(-1. if slot==0 else 1.)
+    var dest=body.p+forward*(4.1+phase*2.79)+side*(2.3+.52*phase)
+    var top=level.map.surface(dest,p.y+.91)
+    var point=Vector3(dest.x,top,dest.y)
+    var mid=body.p.lerp(dest,.54)
+    var walkable=absf(top-p.y)<.78 and absf(level.map.surface(mid,p.y+1.1)-p.y)<.92
+    if !walkable or pace<13. or level.map.ray(p+Vector3.UP*.62,point+Vector3.UP*.62)<1.:wanted=.0
+    if wanted>.0:ahead[slot]=point
+    sprinting[slot]=move_toward(sprinting[slot],wanted,dt*2.4)
+    var next_goal=desired.lerp(ahead[slot],sprinting[slot])
+    if level.map.surface(Vector2(next_goal.x,next_goal.z),next_goal.y+.91)>next_goal.y-.49:
+     desired=next_goal
    if desired.distance_to(p)<1.86:desired-=Vector3(heading.x,.0,heading.y)*2.49
    rest=desired.distance_to(wolf.position)<.32 and body.v.length()<.87
   var before=wolf.position

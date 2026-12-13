@@ -95,6 +95,18 @@ void fragment(){
   if(kind==12)shine=fire*3.43;
   rough=.29;
   h-=slat*.03;
+ }else if(kind==13){
+  float band=.5+.5*sin(place.y*17.+n.b*3.1+rock.r*1.17);
+  float fissure=stroke(rock.b-.516+.09*(n.b-.5),.019,.036);
+  float pale=smoothstep(-1.4,-.08,place.y);
+  col=mix(vec3(.014,.058,.164),vec3(.081,.35,.535),band*.33+n.g*.53+.099*rock.b);
+  col=mix(col,vec3(.401,.821,.918),fissure*.639+pale*.212);
+  float abyss=smoothstep(-5.51,-.14,place.y);
+  col*=.134+.866*abyss;
+  shine=vec3(.009,.124,.241)*(.184+.27*band+fissure+.79*pale)*abyss;
+  snow=pale*pale*.478;
+  rough=.192;
+  h+=.027*n.g+.02*band;
  }else if(kind==7){
   snow=1.;
   h+=.014*n.r;
