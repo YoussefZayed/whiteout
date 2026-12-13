@@ -37,11 +37,15 @@ titles=("Whiteout" "Lantern Pass" "Roof gaps" "Climbing and wall runs" "Glass Ha
 vidend=$(awk -v n="$frames" 'BEGIN { printf "%.6f", n/60-.7 }')
 audend=$(awk -v n="$frames" 'BEGIN { printf "%.6f", n/60-1.2 }')
 length=$(awk -v n="$frames" 'BEGIN { printf "%.6f", n/60 }')
+quality=(-preset fast -crf 17)
+if [[ ${MOVIE_PROFILE:-master} == "share" ]]; then
+  quality=(-preset medium -crf 21 -maxrate 16M -bufsize 32M)
+fi
 ffmpeg -nostdin -loglevel error -stats -y -i "$stem.avi" -f ffmetadata -i "$stem.meta" \
   -map 0:v:0 -map 0:a:0 -map_metadata 1 -map_chapters 1 -t "$length" \
   -vf "scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,fade=t=in:d=0.25,fade=t=out:st=$vidend:d=0.7" \
   -color_primaries bt709 -colorspace bt709 -color_trc bt709 \
-  -c:v libx264 -preset fast -crf 17 -threads 12 -g 120 \
+  -c:v libx264 "${quality[@]}" -threads "${MOVIE_THREADS:-12}" -g 120 \
   -af "volume=-0.5dB,afade=t=in:d=0.25,afade=t=out:st=$audend:d=1.2" \
   -c:a aac -b:a 224k -movflags +faststart "$output"
 ffmpeg -v error -xerror -nostdin -i "$output" -map 0:v:0 -map 0:a:0 -f null -
