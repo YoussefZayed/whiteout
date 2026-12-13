@@ -472,6 +472,8 @@ func _input(ev):
       if state=="ready":activate()
       hunt.bells.request=.18
      else:dash_buf=.15
+    KEY_X:
+     if hunt:hunt.flip()
     KEY_Q:power()
     KEY_H:
      hud_mode=(hud_mode+1)%3
@@ -487,6 +489,7 @@ func _input(ev):
    var delta_px=ev.screen_relative
    if delta_px==Vector2.ZERO:delta_px=ev.relative
    if hunt:
+    if absf(delta_px.x)>=2.:hunt.pivot_side=signf(delta_px.x)
     aim+=delta_px*.00221*sensitivity
     aim.y=clampf(aim.y,-1.469,1.459)
    else:

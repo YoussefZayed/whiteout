@@ -62,7 +62,7 @@ func text(t,x,y,px=23,col=MILK,align=0,font=FONT,tracking=0,shadow=false):
  if align==1:x-=width*.5
  if align==2:x-=width
  var p=Vector2(round(x),round(y))
- if shadow:draw_string_outline(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color(INK,.53*col.a))
+ if shadow:draw_string_outline(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color(INK,.751*col.a))
  draw_string(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
 func face(t,x,y,px=32,col=MILK,align=0):text(t,x,y,px,col,align,SERIF,2)
 func cap(t,x,y,col=MILK,align=0,px=17,space=3):text(t,x,y,px,col,align,FONT,space)
@@ -166,7 +166,7 @@ func panel():
     ["F   /   Q","Hold F to focus. Spend a full spirit meter with Q to howl."],
     ["TAB   /   H","Hold Tab to see the district map. H cycles the display."],
     ["R   /   SHIFT + R","Retry from the last rescue or restart the district."],
-    ["C   /   ESC","Check the pack behind you or pause. F11 toggles fullscreen."]]
+    ["X   /   C   /   ESC","Quick turn, look back or pause. F11 toggles fullscreen."]]
   for j in rows.size():
    var row_y=351+j*(44 if show_hunt else 47)
    text(rows[j][0],x,row_y,19,GOLD,0,FONT,1)

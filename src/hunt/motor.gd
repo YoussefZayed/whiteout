@@ -46,6 +46,15 @@ var wall_n=Vector2.ZERO
 var wall_side=.0
 var wall_elapsed=.0
 var wall_rest=.0
+var scramble=null
+var scramble_rest=.0
+var climb_time=.0
+var climb_duration=.0
+var climb_base=.0
+var climb_top=.0
+var climb_speed=.0
+var climb_n=Vector2.ZERO
+var climbs=0
 var kick_left=.0
 var pull=.0
 var crush=.0
@@ -161,6 +170,78 @@ func wall_jump(drop:bool):
   vy=9.48
   air=.0
   action("kick")
+func latch(b,n:Vector2):
+ wall=b
+ walls+=1
+ wall_n=n
+ wall_elapsed=.0
+ wall_side=signf(n.x*gaze.y-n.y*gaze.x)
+ vy=3.2
+ jump_fuel=.0
+ jump_buffer=.0
+ action("wall")
+
+func can_climb(b,at:Vector2,n:Vector2,h:float)->bool:
+ # Require room to stand on the lip and a clear strip for the head.
+ var next=at-n*.61
+ if !b.contains(b.local(next),-.04):return false
+ if map.ceiling_at(at,y,RAD)<h+TALL+.03:return false
+ for other in map.near(next):
+  if other==b or !other.enabled:continue
+  var q=other.local(next)
+  if !other.contains(q,RAD+.04):continue
+  if other.bottom<h+TALL+.08 and other.height(q)>h+.026:return false
+ return true
+
+func grasp(b,n:Vector2,h:float,speed:float):
+ climb_n=n
+ climb_base=y
+ climb_top=h
+ climb_duration=clampf((h-y)/12.98,.163,.327)
+ climb_speed=clampf(speed*.89,12.8,27.)
+ scramble=b
+ scramble_rest=.77
+ climb_time=.0
+ vault_window=.0
+ jump_buffer=.0
+ jump_fuel=.0
+ coyote=.0
+ dash=.0
+ grounded_for=.0
+ shoulder=null
+ v=Vector2.ZERO
+ vy=.0
+ action("grasp")
+
+func mantle(dt:float,down:bool,duck:bool,wish:Vector2):
+ var t=climb_time/climb_duration
+ if duck or (t<.66 and !down) or wish.dot(climb_n)>.4 or dash_buffer>.0:
+  scramble=null
+  v=climb_n*2.47
+  vy=-5.1 if duck else 1.15
+  air=.0
+  return
+ climb_time+=dt
+ t=minf(1.,climb_time/climb_duration)
+ # The forelegs take the load, then push the body up to the eave.
+ var before=y
+ y=lerpf(climb_base,climb_top,t*(1.48-.48*t))
+ vy=(y-before)/dt
+ grounded_time+=dt
+ if t>=1.:
+  p-=climb_n*.61
+  travel+=.61
+  v=-climb_n*climb_speed
+  vy=.0
+  contact=scramble
+  scramble=null
+  ground=true
+  climbs+=1
+  vault_time=.177
+  air=.0
+  crush=.47
+  action("climb")
+
 func ride(dt:float,wish:Vector2,down:bool,duck:bool):
  var pos=wall.local(p)
  var normal=wall.normal_and_depth(pos,RAD+.54)
@@ -170,8 +251,9 @@ func ride(dt:float,wish:Vector2,down:bool,duck:bool):
  wall_elapsed+=dt
  var along=Vector2(-wall_n.y,wall_n.x)
  if along.dot(v)<0.:along=-along
- v=along*move_toward(v.length(),29.+boost,dt*25.)-wall_n*1.72
- vy=1.16-3.69*wall_elapsed
+ var pressure=clampf(1.86+6.8*(.54-normal.z),1.84,6.8)
+ v=along*move_toward(absf(v.dot(along)),29.+boost,dt*25.)-wall_n*pressure
+ vy=3.13-6.59*wall_elapsed
  if y>wall.height(pos)-.16:wall_jump(false)
 
 func drive(dt:float,move:Vector2,yaw:float,down:bool,duck:bool,flow:float,howl:bool):
@@ -195,6 +277,7 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
  pull_rest=maxf(.0,pull_rest-dt)
  slide_rest=maxf(.0,slide_rest-dt)
  wall_rest=maxf(.0,wall_rest-dt)
+ scramble_rest=maxf(.0,scramble_rest-dt)
  kick_left=maxf(.0,kick_left-dt)
  hard_stop=maxf(.0,hard_stop-dt)
  vault_time=maxf(.0,vault_time-dt)
@@ -208,6 +291,7 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
  if booked:
   if pull_rest<=.0:
    rope=booked
+   scramble=null
    pull_rest=1.05
    wall=null
    wall_side=.0
@@ -237,6 +321,10 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
    reel(dt,duck)
    was_low=duck
    return
+ if scramble:
+  mantle(dt,down,duck,wish)
+  was_low=duck
+  return
  var speed=v.length()
  var crouch_forced=map.ceiling_at(p,y,RAD)<y+TALL
  if crouch_forced:jump_buffer=.0
@@ -293,7 +381,8 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
   else:v=v.move_toward(Vector2.ZERO,dt*(69. if ground and !sliding else 12.))
  jump_buffer=maxf(0.,jump_buffer-dt)
  dash_buffer=maxf(0.,dash_buffer-dt)
- if !ground and !wall:
+ if wall:y+=vy*dt
+ elif !ground:
   if !down or vy<=0. or duck:jump_fuel=.0
   if jump_fuel>.0:
    vy+=minf(dt,jump_fuel)*34.5
@@ -317,7 +406,8 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
  for b in near_by:
   if !b.enabled:continue
   var q=b.local(candidate)
-  if !b.contains(q,RAD+.22):continue
+  var marker=b.kind=="wall" and down and !ground and !wall and !duck and dash<=.0 and wall_rest<=.0
+  if !b.contains(q,RAD+(.47 if marker else .22)):continue
   var h=b.height(q)
   if b.bottom>=feet+height-.002:
    if b.contains(q,RAD-.04):
@@ -335,7 +425,11 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
   if h<=maxf(y,feet)+(.0 if !ground else CLIMB)+.001 or h<=swept_floor+CLIMB:continue
   var collision=b.normal_and_depth(q,RAD)
   if collision.z<=.0:
-   shoulder_next=b
+   if marker and absf(q.y)<b.extent.y-.12 and h-y>1.09:
+    var n=b.axis*signf(q.x)
+    if absf(gaze.dot(n))<.68 and wish.dot(n)<.16 and absf(v.dot(b.axis_z()))>11.6:
+     latch(b,n)
+   if !wall and b.contains(q,RAD+.22):shoulder_next=b
    continue
   var normal=Vector2(collision.x,collision.y)
   var incoming=-v.dot(normal)
@@ -363,6 +457,13 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
     lost_speed=.0
     action("vault")
    continue
+  var close=down and !ground and !duck and !wall and !scramble and incoming>.03 and dash<=.0
+  if close and b.kind in ["house","wall","bridge"] and rise>.96 and rise<=4.21 and scramble_rest<=.0 and vy>-.91 and air>.029 and gaze.dot(normal)<-.67 and wish.dot(normal)<-.27:
+   var at=candidate+normal*collision.z
+   if can_climb(b,at,normal,h):
+    candidate=at
+    grasp(b,normal,h,maxf(speed,lost_speed))
+    break
   if down and !ground and rise<=.96 and vy>-12. and !wall and incoming>.03 and b.kind not in ["pillar","tree","lintel","shard"]:
    y=h+.018
    pull=minf(.8,pull+rise)
@@ -377,23 +478,24 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
   candidate+=normal*collision.z
   if incoming>0.:v+=normal*incoming
   var along=v.length()
+  # Transfer a glancing impact onto the tangent instead of repeatedly
+  # bleeding speed into the edge when rounding a building.
+  if ground and !wall and incoming>1. and along>9. and incoming<along*1.42 and dash<=.0:
+   v=v.normalized()*lerpf(along,sqrt(along*along+incoming*incoming),.71)
+   along=v.length()
   if down and !ground and !wall and !duck and wall_rest==.0 and b.kind in ["wall","house","cliff","tower"] and along>10.6 and rise>1.05 and absf(gaze.dot(normal))<.71:
-   wall=b
-   walls+=1
-   wall_n=normal
-   wall_elapsed=.0
-   wall_side=signf(normal.x*gaze.y-normal.y*gaze.x)
-   vy=3.2
-   jump_fuel=.0
-   jump_buffer=.0
-   action("wall")
+   latch(b,normal)
   elif incoming>14. and along<8. and hard_stop<=.0:
    hard_stop=.31
-   lost_speed=incoming if b.kind in ["vault","rail"] else .0
+   lost_speed=incoming if b.kind in ["vault","rail","house","wall"] else .0
    if b.kind=="shard":v+=normal*5.78
    dash=.0
    impacts+=1
    action("block",incoming*.036)
+ if scramble:
+  p=candidate
+  travel+=p.distance_to(start)
+  return
  if tunnel and !inside_tunnel and speed>7. and (last_trick!=tunnel or time-last_trick_time>1.):
   last_trick=tunnel
   last_trick_time=time

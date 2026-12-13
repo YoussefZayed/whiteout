@@ -28,6 +28,21 @@ func bells():
    if Tether.new(from,at).clear(map):approaches+=1
   expect(approaches>0,"bell %d has a clear line at 20 m"%item.id)
 
+func turn():
+ var initial=g.aim.x
+ world.pivot_side=-1.
+ world.flip()
+ var dx=.047
+ for tick in 13:
+  if tick==4:g.aim.x+=dx
+  world.drive(1./60.,Vector2.ZERO)
+ expect(absf(initial-g.aim.x+dx-PI)<.0001,"X turns once and keeps mouse input")
+ expect(world.body.travel<.001,"turn in place without drifting")
+ world.flip()
+ world.drive(1./60.,Vector2.ZERO)
+ expect(absf(initial-g.aim.x+dx-PI)<.0001,"ignore repeat during the turn")
+ world.begin(true)
+ g.activate()
 func save():
  var first=fight.shrines[0]
  var shield=fight.curtains[0]
@@ -101,6 +116,7 @@ func run(game):
   fight=world.fight
   bells()
   g.activate()
+  turn()
   strikes()
   world.begin(true)
   g.activate()

@@ -18,6 +18,8 @@ var map_stamp=0
 var label=""
 var action_time=.0
 var advice=.0
+var contact_in=-1.
+var timing=.0
 func _init(ui):
  u=ui
  g=ui.game
@@ -250,7 +252,8 @@ func vitals():
  u.line(r-143.*value,y+17.,r,y+17.,Color(GOLD,show),3.)
  faint("RMB   DASH" if ready else "DASH    %.1f"%g.cooldown,r,y-47.,16,MILK if ready else MUTE,show,2)
 func mentor():
- if b.rope:return ""
+ contact_in=-1.
+ if b.rope or b.scramble:return ""
  # Predict contact along velocity and leave the rest of the view clear.
  if b.wall!=null:return "RELEASE    KICK OFF"
  if g.target!=null and g.target.kind in ["raven","king"]:return "LMB    CAST" if !g.firing else ""
@@ -270,7 +273,9 @@ func mentor():
     "shard":return "LMB    BREAK     /     RMB    DASH"
     "vault","rail":return "SPACE    VAULT"
     "lintel":return "SHIFT    SLIDE"
-    "house","wall","cliff","tower":return "A   /   D    STRAFE" if b.hard_stop>.0 else ""
+    "house","wall","bridge":
+     if it.height(it.local(b.p))<b.y+5.54 and it.bottom<b.y+1.31:return "HOLD   SPACE    CLIMB"
+    "cliff","tower":return "A   /   D    STRAFE" if b.hard_stop>.0 else ""
   if g.elapsed<3.5:return "WASD    MOVE"
   return ""
  if b.ground:
@@ -279,15 +284,32 @@ func mentor():
   var along=1.
   while along<travel:
    var next=b.p+direction*along
+   var eta=along/maxf(2.,b.v.length())
    if h.map.ground_at(next)<-.1 and h.map.surface(next,b.y+.5)<b.y-6.:
+    contact_in=eta
+    timing=.213
     return "E    BELL PULL      /      SPACE    JUMP" if h.bells.selected else "SPACE    JUMP"
    for it in h.map.near(next):
     if !it.enabled or it.bottom>b.y+1.46:continue
     var local=it.local(next)
     if it.height(local)<b.y+.43 or !it.contains(local,.45):continue
     match it.kind:
-     "vault","rail":return "SPACE    VAULT"
-     "lintel":return "SHIFT    SLIDE" if !b.crouched else ""
+     "vault","rail":
+      contact_in=eta
+      timing=.568
+      return "SPACE    VAULT"
+     "lintel":
+      contact_in=eta
+      timing=.58
+      return "SHIFT    SLIDE" if !b.crouched else ""
+     "house","wall":
+      if it.height(local)<b.y+5.61 and along<12. and it.height(local)>b.y+1.24:
+       var check=it.normal_and_depth(it.local(b.p+direction*(along-.83)),1.93)
+       var normal=Vector2(check.x,check.y)
+       if normal.dot(b.gaze)<-.71:
+        contact_in=eta
+        timing=.269
+        return "HOLD   SPACE    CLIMB"
      "shard":return "LMB    BREAK ICE" if g.cooldown>.0 else "LMB    BREAK     /     RMB    DASH"
    along+=.91
   for block in h.map.near(b.p):
@@ -296,6 +318,8 @@ func mentor():
    if absf(q.x)<block.extent.x+2.11 and absf(q.y)<block.extent.y and absf(direction.dot(block.axis))<.5:return "HOLD   SPACE    WALL RUN"
  if g.target!=null and g.target.kind=="ice":return "LMB    BREAK ICE"
  if f.goal.visible and f.home.distance_to(at)<22.:return "REACH THE GOLDEN GATE"
+ if h.found>0 and b.ground and h.pivot_age>.47 and g.safety>.18:
+  return "X    QUICK TURN"
  return ""
 func draw_map(center,size,live=true):
  sync()
@@ -374,5 +398,12 @@ func hud():
   label=mentor()
   action_time=g.clock+.054
   advice=g.elapsed
- if !label.is_empty():faint(label,960,797,19,GOLD if b.ground else MILK,.96)
+ if !label.is_empty():
+  var now=b.ground and (contact_in<.0 or contact_in<timing)
+  faint(label,960,797,21,GOLD if now else MILK,.98)
+  if contact_in>=.0:
+   var extent=74.*clampf(contact_in/.89,.0,1.)
+   u.line(886.,815.,1034.,815.,Color(DEEP,.65),3.6)
+   u.line(960.-extent,815.,960.+extent,815.,GOLD if now else MILK,2.41)
+   u.jewel(960.,815.,4.,GOLD if now else MILK)
  elif h.found==0 and g.elapsed>5.1 and g.elapsed<10.7:faint("FOLLOW A RED BEACON    /    TAB FOR MAP",960.,834.,17,MILK,.89)

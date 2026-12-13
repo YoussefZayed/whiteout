@@ -52,6 +52,7 @@ func run(g):
 # Draw extra frames before each sample to prime velocity and exposure.
 func sample_play(g,path):
  var script=load("res://tools/pursuit.gd").new(g,int(g.test.has("reverse")))
+ if g.test.has("technique"):script=load("res://tools/technique.gd").new(g)
  var samples=g.test[3].split(",")
  var tree=g.get_tree()
  var hz=60.
@@ -84,7 +85,10 @@ func sample_play(g,path):
   simulation+=Time.get_ticks_usec()-start
   log.store_line("%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%s,%s,%s"%[j,b.p.x,b.y,b.p.y,g.aim.x,g.aim.y,g.speed,g.hunt.health,g.hunt.found,g.score,g.target.kind if g.target else "",g.note if g.note_left>.0 else "",b.ground])
   var frame=roundi(float(samples[index])*hz)
-  if monitor or frame-j<=5:RenderingServer.force_draw(false,dt)
+  var drawing=monitor or frame-j<=5
+  if drawing:
+   await tree.process_frame
+   RenderingServer.force_draw(false,dt)
   if monitor:
    draw+=RenderingServer.viewport_get_measured_render_time_cpu(vp)
    gpu+=RenderingServer.viewport_get_measured_render_time_gpu(vp)
@@ -101,7 +105,7 @@ func sample_play(g,path):
    index+=1
    if index==samples.size():break
   if g.state in ["won","lost"] or !script.death.is_empty():break
-  if j%6==0 or monitor:await tree.process_frame
+  if j%6==0 and !drawing:await tree.process_frame
  log.close()
  script.summary()
  RenderingServer.set_render_loop_enabled(true)

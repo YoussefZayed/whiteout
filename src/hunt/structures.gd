@@ -221,7 +221,7 @@ func ridge(p:Vector2,length:float,h:float,a=.0,width=1.4):
    var center=face+z*length*(float(j)/count-.5)
    prism(center+UP*h*.46,Vector3(.21,h*.93,.259),RED,a)
    prism(center+UP*1.74,Vector3(.221,.345,.32),BRASS,a)
-   if j%2==0:standard(center+UP*(h-.59)+x*side*.108,1.06,minf(2.3,h-2.61),a+PI*.5)
+   if j%2==0:standard(center+UP*(h-.59)+x*side*.108,1.06,minf(1.58,h-3.4),a+PI*.5)
 func shrine(p:Vector2,h:float,a:float):
  var o=vec(p)+UP*h
  var x=along(a)

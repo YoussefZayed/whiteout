@@ -7,6 +7,8 @@ var yaw=0.
 var pitch=.0
 var rotation_lag=Vector2.ZERO
 var tilt=.0
+var brace_distance=.0
+var climbing=.0
 var jolt=.0
 var jolt_rate=.0
 var neck=.0
@@ -63,6 +65,7 @@ func _init(level):
  g.rim.visible=false
 func event(type,weight):
  match type:
+  "grasp":jolt_rate+=.171
   "jump","bound","rebound","kick":
    jolt_rate+=.37
    plant=.28
@@ -85,7 +88,7 @@ func update(dt,real,snap=false):
  var body=world.body
  var t=g.current_t
  var k=g.motion
- var speed=body.v.length()
+ var speed=g.speed if body.scramble else body.v.length()
  var pace=clampf(speed/24.,.0,1.62)
  var locked=g.firing or g.in_focus
  var swing=.27 if locked else 1.
@@ -99,12 +102,14 @@ func update(dt,real,snap=false):
  rotation_lag=rotation_lag.lerp(Vector2.ZERO,b*.76)+offset
  rotation_lag=rotation_lag.clamp(Vector2(-.33,-.2),Vector2(.33,.2))
  var slide=body.compressed
+
  var stride=g.pack.phase*TAU
  running=lerpf(running,minf(pace,1.09)*float(body.ground)*(1.-slide),b)
  var head_motion=running*swing*k
  var horizontal=.042*cos(stride*.5-.46)*head_motion
  var vertical=(.041*sin(stride-.58)+.012*sin(stride*2.))*head_motion
  var want=(.051*lean+.14*rotation_lag.x)*swing+.298*body.wall_side+.072*slide*(.6+.4*lean)
+ want+=.095*world.hand_turn
  tilt=lerpf(tilt,want,b*.72)
  g.lean=tilt
  g.wall_roll=lerpf(g.wall_roll,body.wall_side,b*.68)
@@ -120,11 +125,26 @@ func update(dt,real,snap=false):
  var side=Vector3(cos(yaw),0.,sin(yaw))
  var camera=g.camera
  var point=body.position()+Vector3.UP*clampf(height,.324,1.34)
- var eye=point+side*(horizontal+tilt*.41*k)+facing*(.067+slide*.076+.061*front)
+ # Eaves and hand rails have real depth. Drop the eyes before a low
+ # beam and leave a sliver of space between the lens and the masonry.
+ var headroom=world.map.ceiling_at(body.p,body.y,.36)
+ point.y=minf(point.y,headroom-.104)
+ var close=world.map.ray(point,point+facing*3.61)*3.61
+ var reach=.0
+ if body.scramble:reach=1.
+ elif !body.ground and !body.wall and g.jump_down and body.vy>-.15 and !body.rope:
+  reach=1.-smoothstep(.74,3.47,close)
+ climbing=lerpf(climbing,reach,1.-exp(-real*24.1))
+ var back=clampf(.927-close,.0,.384)+.596*climbing
+ brace_distance=lerpf(brace_distance,back,1. if snap else 1.-exp(-real*26.))
+ var eye=point+side*(horizontal+tilt*.343*k)+facing*(.067+slide*.076+.061*front-brace_distance)
+ if body.wall:eye+=Vector3(body.wall_n.x,0.,body.wall_n.y)*.184
+ var stop=world.map.ray(point,eye)
+ if stop<1.:eye=point.lerp(eye,maxf(.0,stop-.22))
  camera.position=eye
  jolt_rate+=(-228.*jolt-21.87*jolt_rate)*dt
  jolt+=jolt_rate*dt
- var pitch_step=.0111*head_motion*sin(stride+.13)
+ var pitch_step=.0111*head_motion*sin(stride+.13)+.287*climbing*k*swing
  var shake=Vector3(sin(g.clock*99),cos(g.clock*83),sin(g.clock*67))*g.shake*.024
  var roll=k*(tilt+.006*head_motion*sin(stride*.5))
  camera.rotation=Vector3(-pitch+pitch_step+k*jolt*swing,-yaw,roll)+k*shake
@@ -149,19 +169,28 @@ func update(dt,real,snap=false):
   var brace=maxf(.0,g.wall_roll*sign0)
   var gesture=strike if sign0==hand else .0
   if body.rope and j==1:gesture=maxf(.93,gesture)
-  var beat=cos(stride+.93*j)
+  var beat=cos(stride+1.389*j)
   var plant_cycle=clampf(.58+.51*beat,0.,1.)
-  var step_lift=plant_cycle*running*maxf(h,.42+.442*absf(lean))
+  var step_lift=plant_cycle*running*maxf(h,.705+.172*absf(lean))
+  var pull_phase=body.climb_time/maxf(.01,body.climb_duration)
+  var digging=climbing*(.98+.272*sin(PI*(pull_phase+.61*j)))
+  var plant_wall=brace*(.65+.35*cos(PI*12.9*body.wall_elapsed))
   var push=clampf(maxf(maxf(step_lift,neck+sin(r*TAU+j)*.18*neck),maxf(gesture*.91,maxf(front,brace))),0.,1.22)
-  var end=.082*(1.-r)*neck+.064*gesture
-  var ax=sign0*(.264+.156*brace+.121*gesture-.056*front)
-  var ay=-.69+.274*push+.071*brace+.021*gesture-.119*slide
-  var az=-.167-.138*push-.074*step_lift-.088*front-.065*brace-end
+  push=maxf(push,digging)
+  var end=.082*(1.-r)*neck+.064*gesture+.054*digging
+  var ax=sign0*(.264+.077*brace+.136*gesture-.056*front)
+  var ay=-.69+.274*push+.053*brace+.096*plant_wall+.021*gesture-.119*slide+.218*digging
+  var az=-.167-.138*push-.115*step_lift-.088*front-.029*brace-.074*plant_wall-end
   paw.visible=!g.rear
-  paw.position=Vector3(ax-.14*rotation_lag.x,ay*scale+.066*h,az)
-  paw.rotation=Vector3(.114*neck+.114*front+.147*gesture-.13*step_lift,.127*sign0-.471*sign0*brace+.274*rotation_lag.x,-sign0*(.349+.67*brace+.289*gesture)-tilt*.28)
-  paw.scale=Vector3(.829,.797,.916)
-  paw.set_instance_shader_parameter("curl",sin(r*5.71+j)*.199*neck+.35*brace-.299*step_lift+.38*gesture-.268*front)
+  # Pull the first-person mesh closer on contact, preserving its projected
+  # size. A passing trim piece cannot cut the wrist off from the paw.
+  var near_scale=lerpf(1.,.639,maxf(absf(g.wall_roll),climbing))
+  paw.position=Vector3(ax-.14*rotation_lag.x,ay*scale+.066*h,az+minf(.171,brace_distance*.466))*near_scale
+  var angle_x=.114*neck+.114*front+.147*gesture-.056*step_lift+.077*digging+.131*plant_wall
+  var angle_y=.127*sign0-.111*sign0*brace+.274*rotation_lag.x
+  paw.rotation=Vector3(angle_x,angle_y,-sign0*(.349+1.06*brace+.289*gesture)-tilt*.28)
+  paw.scale=Vector3(.829,.797,.916)*near_scale
+  paw.set_instance_shader_parameter("curl",sin(r*5.71+j)*.199*neck+.26*brace-.215*step_lift+.38*gesture-.268*front-.135*digging)
  var runner=g.runner
  runner.visible=true
  var direction=body.facing
@@ -189,6 +218,7 @@ func update(dt,real,snap=false):
  g.post.set_shader_parameter("danger",g.danger*.46)
  g.post.set_shader_parameter("heat",flow)
  var exp_time=k*clampf(.00691/maxf(.001,real),.07,1.11)*(.51 if locked else 1.)
+ exp_time*=1.-.63*absf(world.hand_turn)
  var active=!snap and g.rear==g.previous_rear and g.state=="run"
  g.lens(exp_time if active else 0.,6.,.003*absf(tilt),charge)
  g.previous_rear=g.rear

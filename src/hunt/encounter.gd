@@ -157,6 +157,7 @@ func make_guard(pos,boss=false):
  v.ring=circle(v.lock,6.32 if boss else 5.21)
  v.lock.visible=false
  v.pounce=.0
+ v.evaded=false
  v.wait=.0
  v.king=boss
  v.retreat=.0
@@ -201,6 +202,7 @@ func reset(fresh):
    it.breakup=.0
  for v in shrines:v.bond.visible=!v.visited
  for v in birds:
+  if fresh:v.evaded=false
   v.wait=1.5+fposmod(v.phase,1.34)
   v.lock.visible=false
   v.node.position=v.origin
@@ -367,7 +369,8 @@ func bird(v,dt,live):
    if stop>.94 and (player-landing).length()<(3.09 if duel else 2.54) and player.y<landing.y+1.13:
     damage(place)
    elif player.distance_to(landing)<9.2:
-    g.reward(128,6.)
+    if !v.evaded:g.reward(128,6.)
+    v.evaded=true
     if g.note_left<=.04:g.toast("EVADE",.63)
  v.retreat=move_toward(v.retreat,.0,dt*1.31)
  var y0=world.map.surface(Vector2(desired.x,desired.z))+.87

@@ -28,7 +28,11 @@ var last_safe=.0
 var last_trick=""
 var earned=.0
 var total_travel=.0
-var retries=0
+var visited_moves={}
+var pivot_age=1.
+var pivot_dir=1.
+var pivot_side=1.
+var hand_turn=.0
 func build(game):
  g=game
  stage=g.stage
@@ -56,11 +60,15 @@ func begin(fresh):
   total_travel=.0
   finest=0
   progress.clear()
+  visited_moves.clear()
  else:
   g.elapsed+=3.
   total_travel+=body.travel
  body=Motor.new(map,spawn)
  eyes=Eyes.new(self)
+ pivot_age=1.
+ pivot_side=1.
+ hand_turn=.0
  g.aim=Vector2(heading,.028)
  g.look=g.aim
  g.pack.reset()
@@ -102,14 +110,49 @@ func preview(dt,snap=false):
  fight.update(dt,false)
  group.track(dt)
  eyes.update(dt,dt,snap)
+func flip():
+ if pivot_age<.412 or g.rear or body.rope:return
+ pivot_age=.0
+ pivot_dir=pivot_side
+ g.sound.brush(pivot_dir,.293)
+ if body.wall:body.wall_jump(false)
+
+func turn(dt,move):
+ hand_turn=.0
+ if pivot_age>=.412:return
+ var was=smoothstep(.0,.162,pivot_age)
+ pivot_age+=dt
+ var now=smoothstep(.0,.162,pivot_age)
+ var change=PI*pivot_dir*(now-was)
+ # Apply each increment in addition to mouse input. The player can
+ # correct the turn in flight and finish aiming at a moving raven.
+ g.aim.x+=change
+ hand_turn=sin(now*PI)*pivot_dir
+ if body.ground and move.y<-.42 and !body.dash:
+  var pace=body.v.length()
+  var retained=exp(-(1. if body.sliding else 2.21)*minf(dt,.162)*absf(hand_turn))
+  body.v=body.v.rotated(change)*retained
+  if pace>9. and was<.51 and now>=.51:
+   g.pack.mist_burst(body.position(),11,.73)
+
+func new_move(type):
+ # A vault at a new spot scores. Grinding the same rail still grants
+ # momentum but cannot inflate the high score.
+ var cell=Vector2i((body.p/10.).floor())
+ if !visited_moves.has(type):visited_moves[type]={}
+ if visited_moves[type].has(cell):return false
+ visited_moves[type][cell]=true
+ return true
+
 func score_move(type,weight):
  eyes.event(type,weight)
  match type:
   "arrival":bells.arrive()
+  "grasp":g.sound.play("paw",.49,1.18)
   "jump":g.sound.play("leap",.41,1.17)
   "bound","vault","kick","climb","rebound","thread","roll","wall":
    g.sound.play("paw" if type in ["wall","vault","climb"] else "rush",.51,1.19)
-   g.reward(135,6.)
+   if new_move(type):g.reward(135,6.)
    g.add_flow(5.)
    g.toast({"bound":"BOUND","vault":"PAW VAULT","kick":"KICK OFF","wall":"WALL RUN","thread":"LOW PASS","rebound":"REBOUND","roll":"SOFT LANDING","climb":"CLAW UP"}[type],.72)
   "slide":g.sound.play("rush",.4,.91)
@@ -122,7 +165,7 @@ func score_move(type,weight):
    g.sound.play("land",.426*weight,1.08)
    g.pack.mist_burst(body.position(),5,.69)
   "skim":
-   g.reward(45,2.)
+   if new_move(type):g.reward(45,2.)
    g.sound.brush(1.,.17)
 func drive(real,move):
  g.real_dt=real
@@ -145,6 +188,8 @@ func drive(real,move):
  g.shot=maxf(.0,g.shot-dt)
  g.confirmed=maxf(.0,g.confirmed-dt)
  g.note_left-=real
+ if absf(move.x)>.3 and pivot_age>.412:pivot_side=signf(move.x)
+ turn(real,move)
  if g.jump_buf>.0:body.jump()
  if g.dash_buf>.0:body.dash_request()
  g.jump_buf=.0
@@ -153,6 +198,7 @@ func drive(real,move):
  body.drive(dt,move,g.aim.x,g.jump_down,g.low,g.fluid,g.howl>.0)
  for event in body.events:score_move(event[0],event[1])
  g.speed=body.v.length()
+ if body.scramble:g.speed=maxf(absf(body.vy),body.climb_speed*.59)
  g.ground=body.ground
  g.slide=body.compressed
  g.dash=body.dash
