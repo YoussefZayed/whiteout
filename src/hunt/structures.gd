@@ -252,7 +252,7 @@ func courtyard(p:Vector2,r:float,a=.0):
   for j in 5:
    var low=pt+Vector2.from_angle(rng.randf_range(-PI,PI))*rng.randf_range(.2,1.52)
    var h=rng.randf_range(.29,.69)
-   batch("brush"+str(j%3),Transform3D(basis(1.09*j).scaled(Vector3.ONE*h),vec(low)-UP*.03))
+   batch("thicket"+str(j%3),Transform3D(basis(1.09*j).scaled(Vector3.ONE*h),vec(low)-UP*.03))
  var w=Vector2.ONE*r*.89
  terrain.insert(p,w,-.6,1.38,a,"rock")
  if visuals:batch("crag0",Transform3D(basis(a).scaled_local(Vector3(w.x*.78,1.76,w.y*.78)),vec(p)-UP*.34))

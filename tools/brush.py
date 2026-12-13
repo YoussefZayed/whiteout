@@ -41,9 +41,34 @@ class Shrub:
             v.astype('<f4').tofile(h)
             n.astype('<f4').tofile(h)
             f[:,::-1].astype('<i4').tofile(h)
+    def miniature(self):
+        # Knee-high shrubs in the village. Keep solid silhouettes even at
+        # grazing angles and taper the smaller tips to a single vertex.
+        small=Shrub()
+        for v,n,_ in self.items:
+            p,q=v[:5].mean(0),v[5:].mean(0)
+            r=np.linalg.norm(v[0]-p)
+            if r<.0026:continue
+            s=np.linalg.norm(v[5]-q)
+            a=n[0]
+            b=np.cross(unit(q-p),a)
+            d=S([a,-.5*a+.866*b,-.5*a-.866*b])
+            if s<.0033:
+                pts=np.vstack((p+d*r*1.61,q))
+                normals=np.vstack((d,unit(q-p)))
+                faces=S([[0,1,3],[1,2,3],[2,0,3]])
+            else:
+                pts=np.vstack((p+d*r*1.45,q+d*s*1.45))
+                normals=np.vstack((d,d))
+                faces=S([[i,(i+1)%3,(i+1)%3+3] for i in range(3)]+
+                        [[i,(i+1)%3+3,i+3] for i in range(3)])
+            small.items.append((pts,normals,faces+small.k))
+            small.k+=len(pts)
+        return small
 for k in range(3):
     bush=Shrub()
     for j in range(5 if k<2 else 2):
         axis=unit(S([rand(-1,1),rand(.53,1.1),rand(-1.,1.)]))
         bush.branch(S([rand(-.19,.19),-.13,rand(-.19,.19)]),axis,rand(.81,1.56),rand(.018,.033),1 if k==1 else 2)
     bush.save('brush'+str(k))
+    bush.miniature().save('thicket'+str(k))

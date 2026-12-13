@@ -17,8 +17,9 @@ func _init():
  leaf=shader("fir",{"image":preload("res://art/fir0.png")})
  far_leaf=shader("fir",{"image":preload("res://art/spruce.png"),"far_tree":true})
  var frozen=shader("ice",{"flecks":grain})
- for base in ["crag","serac","cedar","brush"]:
-  for j in (3 if base in ["cedar","brush"] else 4):
+ for base in ["crag","serac","cedar","brush","thicket"]:
+  var plant=base in ["cedar","brush","thicket"]
+  for j in (3 if plant else 4):
    var key=base+str(j)
    var file=FileAccess.open("res://art/"+key+".bin",FileAccess.READ)
    var count=file.get_32()
@@ -26,12 +27,13 @@ func _init():
    var v=file.get_buffer(count*12).to_vector3_array()
    var norm=file.get_buffer(count*12).to_vector3_array()
    var tris=file.get_buffer(idx*4).to_int32_array()
-   cache[key]=mesh(v,norm,null,tris,bark if base in ["cedar","brush"] else frozen if base=="serac" else stone)
+   cache[key]=mesh(v,norm,null,tris,bark if plant else frozen if base=="serac" else stone)
  var palettes={}
  for kind in ["wolf","stag"]:
   var img=Image.create_from_data(48,107,false,Image.FORMAT_RGBAF,FileAccess.get_file_as_bytes("res://art/"+kind+"_bones.bin"))
   palettes[kind]=ImageTexture.create_from_image(img)
- for key in ["raven","muzzle","paw","wolfhero","wolfrun","stagrun","stagfar","wolffar"]:
+ var wing=shader("raven")
+ for key in ["raven","ravenfar","muzzle","paw","wolfhero","wolfrun","stagrun","stagfar","wolffar"]:
   var f=FileAccess.open("res://art/"+key+".bin",FileAccess.READ)
   var n=f.get_32()
   var count=f.get_32()
@@ -40,12 +42,12 @@ func _init():
   var uv=f.get_buffer(n*8).to_vector2_array()
   var skin=null
   var colors=null
-  if key not in ["paw","raven"]:
+  var bird=key.begins_with("raven")
+  if !bird and key!="paw":
    skin=f.get_buffer(n*8).to_vector2_array()
    colors=f.get_buffer(n*16).to_color_array()
   var ids=f.get_buffer(count*4).to_int32_array()
-  var mat=shader("beast",{"muzzle":key=="muzzle","foreleg":key=="paw","deer":key.begins_with("stag"),"bones":palettes["stag" if key.begins_with("stag") else "wolf"],"herd":key=="stagfar"})
-  if key=="raven":mat=shader("raven")
+  var mat=wing if bird else shader("beast",{"muzzle":key=="muzzle","foreleg":key=="paw","deer":key.begins_with("stag"),"bones":palettes["stag" if key.begins_with("stag") else "wolf"],"herd":key=="stagfar"})
   cache[key]=mesh(verts,norms,uv,ids,mat,colors,skin)
  for j in 4:
   cache["pine"+str(j)]=pine(j)

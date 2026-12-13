@@ -98,7 +98,7 @@ func make_shrine(origin):
  v.bond.position=node.position
  v.marker=beacon(v.bond)
  v.dial=circle(v.bond,6.51,1.)
- v.wolf=g.models.put(world,"wolfrun",node.position+UP*.021)
+ v.wolf=g.models.put(world,"wolffar",node.position+UP*.021)
  v.wolf.scale=Vector3.ONE*1.28
  v.wolf.rotation.y=PI
  v.wolf.set_instance_shader_parameter("rest",1.)
@@ -141,13 +141,14 @@ func make_curtain(data):
    shell.grow(Vector3(x,h*.44,.0),Vector3(.499,h*.62,.62),rot)
    shell.grow(Vector3(x,.013,.12),Vector3(.71,.73,.847),rot)
  if visuals:shell.bake(world,v,mat)
- var emblem=effects.prop(v.node,"raven",Vector3(0,1.47,.73),Vector3.ONE*.72)
+ var emblem=effects.prop(v.node,"ravenfar",Vector3(0,1.47,.73),Vector3.ONE*.72)
  emblem.set_instance_shader_parameter("charge",.91)
  effects.motes(emblem,47,4)
 func make_guard(pos,boss=false):
  var hp=(2 if world.stage<=1 else 3) if !boss else 26
  var v=target("king" if boss else "raven",pos,3.24 if boss else 1.04,hp)
  v.node=effects.raven(boss)
+ if !boss:v.node.mesh=g.models.cache.ravenfar
  v.node.position=pos
  v.origin=pos
  v.vel=Vector3.ZERO
@@ -314,6 +315,11 @@ func bird(v,dt,live):
   v.wait=1.3
   return
  v.node.visible=true
+ if !duel:
+  # Both meshes share the wing shader so phase, charge and orientation
+  # remain continuous when a dive carries a bird across the threshold.
+  if length<32. and v.node.mesh!=g.models.cache.raven:v.node.mesh=g.models.cache.raven
+  elif length>39. and v.node.mesh!=g.models.cache.ravenfar:v.node.mesh=g.models.cache.ravenfar
  if duel:
   var angle=t*(.52+.173*(1.-v.hp/26.))
   var cycle=sin(t*1.71)

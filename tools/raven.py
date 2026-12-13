@@ -7,14 +7,15 @@ S=np.array
 def unit(a):return a/(np.linalg.norm(a,axis=-1,keepdims=True)+1e-8)
 
 class Raven:
-    def __init__(self):
+    def __init__(self,distant=False):
         self.parts=[]
         self.size=0
+        self.distant=distant
     def add(self,v,f,n,u):
         self.parts.append((v,n,np.broadcast_to(u,(len(v),2)),f+self.size))
         self.size+=len(v)
     def volume(self,p,r,dye=0,slant=0,scale=2):
-        shape=tm.creation.icosphere(subdivisions=scale,radius=1.)
+        shape=tm.creation.icosphere(subdivisions=scale-2 if self.distant else scale,radius=1.)
         v=shape.vertices.copy()
         v[:,1]+=v[:,2]*slant
         self.add(v*S(r)+p,shape.faces,unit(v/S(r)),[dye,0])
@@ -28,8 +29,9 @@ class Raven:
         norm=[]
         uv=[]
         faces=[]
-        for i in range(9):
-            t=i/8
+        sections=3 if self.distant else 8
+        for i in range(sections+1):
+            t=i/sections
             center=a+t*axis+h*(t*(1-t)*bow*4)
             width=max(.002,r*(.16+.88*sin(pi*t)**.39)*(1.-.24*t))
             for j in range(-1,2):
@@ -52,7 +54,7 @@ class Raven:
             self.volume([s*.102,.25,.564],[.042,.032,.039],2.)
             self.volume([s*.114,.248,.571],[.023,.022,.03],3.)
             self.volume([s*.1,.289,.535],[.048,.029,.072],.26,-.37)
-            for i in range(145):
+            for i in range(0 if self.distant else 145):
                 t=rng.uniform(-.39,.29)
                 y=.062+.07*t
                 a=rng.uniform(-pi,pi)
@@ -71,7 +73,7 @@ class Raven:
             for i in range(18):
                 t=i/17.
                 self.feather([s*(.13+.84*t),.085+.044*t,.12+.06*t],[s*(.207+.941*t),-.067+.057*t,-.409-.367*t],.103,.17,.042,1)
-            for row in range(3):
+            for row in ([1] if self.distant else range(3)):
                 for i in range(21):
                     t=i/20.
                     self.feather([s*(.068+.96*t),.133+.051*t,.211+.048*t],[s*(.29+1.18*t+.101*t*row),.122-.06*row,-.117+.19*t-.2*row],.111,rng.uniform(.15,.38),.03,1)
@@ -80,10 +82,13 @@ class Raven:
                 self.feather([s*.055,.116,.136+.154*t],[s*(1.083+.36*t),.129,.4-.34*t],.098,.25,.058,1)
     def save(self):
         v,n,uv,f=map(np.concatenate,zip(*self.parts))
-        with open('art/raven.bin','wb') as h:
+        with open('art/ravenfar.bin' if self.distant else 'art/raven.bin','wb') as h:
             S([len(v),f.size],'<i4').tofile(h)
             for a in (v,n,uv):a.astype('<f4').tofile(h)
             f[:,::-1].astype('<i4').tofile(h)
 raven=Raven()
+raven.wings()
+raven.save()
+raven=Raven(distant=True)
 raven.wings()
 raven.save()

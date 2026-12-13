@@ -83,6 +83,9 @@ func track(dt):
   entered=true
  for i in actors.size():
   var wolf=actors[i]
+  var distance_sq=wolf.position.distance_squared_to(p)
+  if distance_sq<36.*36. and wolf.mesh!=g.models.cache.wolfrun:wolf.mesh=g.models.cache.wolfrun
+  elif distance_sq>43.*43. and wolf.mesh!=g.models.cache.wolffar:wolf.mesh=g.models.cache.wolffar
   var lag=3.41
   var slot=0
   if i>0:

@@ -6,6 +6,7 @@ func run(g):
  g.load_level(6+stage)
  var h=g.hunt
  print("HUNT ",stage,"  shapes ",h.map.shapes.size(),"  load ms ",Time.get_ticks_msec()-start)
+ if g.test.has("budget"):geometry_budget(g)
  if g.test.has("systems"):
   load("res://tools/pack_checks.gd").new().run(g)
   return
@@ -109,3 +110,30 @@ func sample_play(g,path):
  log.close()
  script.summary()
  RenderingServer.set_render_loop_enabled(true)
+
+# Total geometry before per-pass visibility, grouped by asset. Draw calls
+# and rendered primitives for each moving view are reported by "perf".
+func geometry_budget(g):
+ var seen={}
+ var key={}
+ for name0 in g.models.cache:key[g.models.cache[name0]]=name0
+ for obj in g.hunt.find_children("*","GeometryInstance3D",true,false):
+  var count=1
+  var mesh
+  if obj is MeshInstance3D:mesh=obj.mesh
+  elif obj is MultiMeshInstance3D:
+   mesh=obj.multimesh.mesh
+   count=obj.multimesh.visible_instance_count
+   if count<0:count=obj.multimesh.instance_count
+  if !mesh or !(mesh is ArrayMesh):continue
+  var material=obj.material_override if obj.material_override else mesh.surface_get_material(0)
+  var group=key.get(mesh,"")
+  if group=="" and material is ShaderMaterial:group=material.shader.resource_path.get_file().get_basename()
+  if group.is_empty():group="misc"
+  if !seen.has(group):seen[group]=[0,0,0]
+  var triangles=mesh.surface_get_array_index_len(0)/3
+  seen[group][0]+=1
+  seen[group][1]+=count
+  seen[group][2]+=triangles*count
+ for group in seen:
+  print("ASSET %7d  %-18s %5d batches   %5d instances"%[seen[group][2],group,seen[group][0],seen[group][1]])

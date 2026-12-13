@@ -120,7 +120,8 @@ func beam(a:Vector3,b:Vector3,width:float,depth:float,mat:int,shade=1.):
 func batch(key,t):
  if !visuals:return
  var loc=t.origin
- var tile=Vector2i(floori(loc.x/71.),floori(loc.z/71.))
+ var span=43. if key.begins_with("thicket") or key.begins_with("rock") else 71.
+ var tile=Vector2i(floori(loc.x/span),floori(loc.z/span))
  if !greens.has(tile):greens[tile]={}
  if !greens[tile].has(key):greens[tile][key]=[]
  greens[tile][key].append(t)
@@ -249,8 +250,13 @@ func finish():
  for set in greens.values():
   for key in set:
    var distant=key=="far"
-   var group=m.batch(world,key,set[key],!distant)
+   var twig=key.begins_with("thicket")
+   var ridge_line=key in ["crag2","crag3","serac2","serac3"] and set[key][0].origin.y< -10.
+   var group=m.batch(world,key,set[key],!distant and !ridge_line and !twig)
    group.visibility_range_end=545. if distant else 278. if key.begins_with("pine") else 402.
+   if twig or key.begins_with("rock"):
+    group.visibility_range_end=87. if twig else 132.
+    group.visibility_range_end_margin=7.
  greens.clear()
  if !flares.is_empty():
   var shapes=[]
