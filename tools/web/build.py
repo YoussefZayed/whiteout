@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack a single-threaded Godot export for an ordinary static site."""
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 import gzip
 import hashlib
 import json
@@ -56,9 +56,12 @@ def build():
     largest = max(f.stat().st_size for f in files)
     if largest > LIMIT or total > 1024**3:
         raise ValueError("Static hosting limit exceeded")
-    with ZipFile(ROOT / "build/Whiteout-web.zip", "w", ZIP_DEFLATED, compresslevel=1) as bundle:
+    with ZipFile(ROOT / "build/Whiteout-web.zip", "w") as bundle:
         for f in files:
-            bundle.write(f, f.name)
+            # The chunks already contain gzip streams. A second pass can
+            # actually expand them on some deflate implementations.
+            method = ZIP_STORED if f.suffix in (".bin", ".jpg", ".png") else ZIP_DEFLATED
+            bundle.write(f, f.name, compress_type=method)
     print(f"{len(files)} files, {total:,} bytes, largest {largest/1024**2:.2f} MiB")
 
 

@@ -38,9 +38,9 @@ railway up --new --website --name whiteout --no-gitignore
 
 The first command extracts only deployable files. The last command creates the project, serves index.html at the root and prints a public HTTPS URL. To update an existing site, replace the files in the same linked folder with the new zip contents. Clear old hashed chunks before extracting. Check `railway status` and use `railway up --website --no-gitignore` without `--new`.
 
-After deployment, check `railway deployment list --json` for a successful release with `meta.website.runtime` set to `static`. From the repository root, run `python3 tools/web/verify.py` with the public URL as the argument. Then test a jump, mouse capture, pause and resume.
+After deployment, check `railway deployment list --json` for a successful release with `meta.website.runtime` set to `static`. From the repository root, run `python3 tools/web/verify.py --rollout` with the public URL as the argument. This allows the new index to reach the edge before requesting the hashed chunks. Then test a jump, mouse capture, pause and resume.
 
-[Railway Websites](https://docs.railway.com/websites) lists the static hosting limits and pricing. A 57.3 MB build takes about 5.73 GB for 100 complete cold downloads. At the time of this release, the additional hosting cost for that traffic is **$0**. Static Websites have unmetered requests and bandwidth. An account subscription, an optional domain and any additional server processes have separate costs.
+[Railway Websites](https://docs.railway.com/websites) lists the static hosting limits and pricing. This release is about 58 MB, or 5.8 GB for 100 complete cold downloads. At the time of this release, the additional hosting cost for that traffic is **$0**. Static Websites have unmetered requests and bandwidth. An account subscription, an optional domain and any additional server processes have separate costs.
 
 ## Graphics
 
