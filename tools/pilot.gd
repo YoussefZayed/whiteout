@@ -184,15 +184,11 @@ func reel(g):
  var frame=0
  var steps_only=g.test.has("steps-only")
  Engine.max_fps=0
- for k in (0 if steps_only else 187):
-  g.clock+=dt
-  g.current_t=g.clock
-  g.update_view(dt)
-  g.ui.queue_redraw()
-  g.sound.mix_game(g,dt)
+ if !steps_only:g.arrival=g.Prologue.ARRIVAL
+ for k in (0 if steps_only else 241):
+  g._process(dt)
   await g.get_tree().process_frame
   frame+=1
- if !steps_only:frame=await districts(g,frame)
  var scenes=[[0,0,956],[1,385,658],[2,62,503],[3,72,345],[4,2231,2790],[5,0,4461]]
  if steps_only:scenes=[scenes[-1]]
  for sc in scenes:
@@ -200,7 +196,21 @@ func reel(g):
   practice_low=sc[0]==2
   last=null
   g.low=false
-  g.load_level(sc[0])
+  if sc[0]==5 and !steps_only:frame=await districts(g,frame)
+  if sc[0]==0:
+   g.prepare_chase(0,true)
+   g.load_level(0)
+   print("INTRO Avalanche at ",frame)
+   while g.state=="intro":
+    g._process(dt)
+    await g.get_tree().process_frame
+    frame+=1
+   print("READY Avalanche at ",frame)
+   for k in 84:
+    g._process(dt)
+    await g.get_tree().process_frame
+    frame+=1
+  else:g.load_level(sc[0])
   if g.endless:
    g.choose_entry(1)
    print("BRIEF Sky Steps at ",frame)

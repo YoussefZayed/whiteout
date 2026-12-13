@@ -4,6 +4,8 @@
 
 Whiteout is a single-player game. A static host sends the engine and assets to the player. The browser renders the world, simulates the game and stores local progress. The game uses a keyboard and mouse and needs WebAssembly, WebGL 2 and gzip support through DecompressionStream.
 
+The 1.1 opening uses the trail and pack already loaded by Godot. Its 14-second score is part of the download. Neither the introductory movie nor the gameplay video on GitHub is fetched during play.
+
 ## Export
 
 Use Godot 4.8 stable and the matching Web release template. Python 3.10 or newer is enough for the packager.
@@ -81,6 +83,6 @@ godot --windowed --resolution 1280x720 --audio-driver Dummy \
 
 `harbor/frames.csv` records the simulation time, time through the draw call, submitted primitives, draw calls, position and combat counters per frame. `switch/transitions.csv` separates the preset update from the full frame. The captures exercise the native OpenGL compatibility path. Browser scheduling, JavaScript, shader translation, device power limits and display presentation can change the result in WebGL.
 
-For this release, a live 1080p Chrome sample on an RTX 5090 recorded 393 animation callbacks at 60 FPS across the opening vault, wind shots, slide and quick turn. The longest callback interval was 21 ms. The same session showed a separate 517 ms stall on the first manual graphics switch. That observation prompted the final shader warmup and map changes. Those changes were tested with native graphics, and the published web files were verified by hash. The browser sample predates those changes.
+During 1.0 development, a live 1080p Chrome sample on an RTX 5090 recorded 393 animation callbacks at 60 FPS across the opening vault, wind shots, slide and quick turn. The longest callback interval was 21 ms. The same session showed a separate 517 ms stall on the first manual graphics switch. That observation prompted the final shader warmup and map changes. Those changes were tested with native graphics, and the published web files were verified by hash. The browser sample predates those changes.
 
 The native cold-cache test at 640 × 360 with Mesa llvmpipe took 1,540 ms on the first switch before warming the unshadowed path. Three trials with that path prepared took 71–75 ms, close to ordinary frames on the same software renderer. This moves some work into the preparation screen. Actual frame times depend on the player's GPU and browser.
