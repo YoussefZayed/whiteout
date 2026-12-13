@@ -1,4 +1,4 @@
-extends "res://src/hunt/rooftops.gd"
+extends "res://src/hunt/landmarks.gd"
 const NAMES=["Lantern Pass","Glass Harbor","The Sky Keep"]
 const REGION=["THE HIGH VILLAGE","THE FROZEN LAKE","THE STORM CITADEL"]
 const PAR=[54.,69.,88.]
@@ -148,6 +148,13 @@ func village():
   tree(Vector2(15.7*d,-55.),.79)
 func harbor():
  harbor_roofs()
+ skiff(Vector2(-17.91,85.7),.33,RED)
+ skiff(Vector2(5.39,87.43),-.48,TEAL)
+ skiff(Vector2(-57.,9.),-.723,TEAL)
+ skiff(Vector2(6.1,-61.),.823,RED)
+ skiff(Vector2(98.,15.47),.39,TEAL)
+ skiff(Vector2(79.,-52.),-.52,RED,false)
+ skiff(Vector2(-43.,-10.5),1.39,RED,false)
  # Ice channels divide the settlement. A fast hop, wall kick, dash,
  # detour over a roof or the intact dock are all valid crossings.
  gate(Vector2(-6.,101.),11.7)
@@ -167,7 +174,7 @@ func harbor():
  house(Vector2(-30.,73.),12.,21.,4.37)
  tower(Vector2(-37.,84.),1.37,-.26,3)
  for d in [-1.,1.]:
-  tree(Vector2(-6.+d*6.3,91.),1.36)
+  tree(Vector2(-6.+d*16.1,80.),1.12)
   tree(Vector2(36.*d,62.),1.21)
   tower(Vector2(d*93.,-94.),1.66,.15*d,4)
   courtyard(Vector2(d*73.,-62.),6.)
@@ -223,6 +230,9 @@ func harbor():
   if absf(p.x)>34.:tree(p,.98+.29*sin(i))
 func keep():
  keep_roofs()
+ for side in [-1.,1.]:
+  sentinel(Vector2(side*8.61,88.9),PI+side*.31,4.83)
+  sentinel(Vector2(side*16.94,-114.),PI+side*.38,5.26)
  # A four-way rooftop junction looks down onto a ring of exterior
  # courtyards. The final fight can be approached along any spoke.
  gate(Vector2(0,98),10.)

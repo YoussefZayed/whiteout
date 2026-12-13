@@ -81,7 +81,7 @@ func begin(fresh):
  pivot_age=1.
  pivot_side=1.
  hand_turn=.0
- g.aim=Vector2(heading,.028)
+ g.aim=Vector2(heading,[.028,-.031,-.071][stage] if fresh else .028)
  g.look=g.aim
  g.pack.reset()
  g.reset_motion()

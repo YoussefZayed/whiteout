@@ -13,7 +13,10 @@ void vertex(){
  fold=flap;
  style=COLOR.b;
  panel=COLOR.r;
- if(panel>.1){
+ if(panel>.96){
+  float slack=sin(UV.y*18.849556);
+  VERTEX+=NORMAL*.174*slack*slack*flap;
+ }else if(panel>.1){
   VERTEX+=NORMAL*(.021+.098*UV.y)*(.48*flap+.4*sin(UV.x*6.1+a+clock*2.14));
   VERTEX.y+=.04*UV.y*flap;
  }else{
@@ -41,6 +44,21 @@ void fragment(){
  }
  vec3 dye=mix(vec3(.797,.029,.008),vec3(.986,.134,.014),grit.g);
  if(style>.72)dye=vec3(.012,.176,.233);
+ if(panel>.96){
+  // A copper sun over three peaks. Set the emblem across the middle
+  // battens, allowing for the cloth narrowing toward the masthead.
+  vec2 p=vec2(q.x*(.427+.56*UV.y),UV.y-.535);
+  float w=clamp(fwidth(p.x)+fwidth(p.y),.002,.049);
+  float rim=1.-smoothstep(.009,.009+w,abs(length(p)-.237));
+  float orb=1.-smoothstep(.072,.072+w,length(p-vec2(.0,-.087)));
+  float peaks=abs(.023+min(abs(p.x),.072+abs(abs(p.x)-.115))*.76-p.y);
+  float horizon=(1.-smoothstep(.02,.02+w,peaks))*step(length(p),.229);
+  float seam=1.-smoothstep(.007,.007+w,abs(abs(q.x)-.456));
+  float stripe=1.-smoothstep(.018,.018+w,abs(UV.y-.934));
+  inlay=max(max(orb,rim),max(horizon,max(seam,stripe)));
+  dye=style>.72?vec3(.017,.19,.253):vec3(.713,.069,.023);
+  dye*=.86+.29*grit.g;
+ }
  vec3 col=mix(dye,vec3(.956,.687,.322),inlay);
  ALBEDO=col*(.789+.18*fold+.25*grit.b);
  ROUGHNESS=.83;
