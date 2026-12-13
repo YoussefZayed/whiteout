@@ -75,7 +75,7 @@ func _ready():
  screen.material_override=post
  post.render_priority=-110
  add_child(sound)
- runner=models.put(self,"wolfrun")
+ runner=models.put(self,"wolfmid")
  runner.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
  runner.scale=Vector3.ONE*1.07
  muzzle=models.put(camera,"muzzle")
@@ -1659,6 +1659,7 @@ func update_view(dt,snap=false):
  post.set_shader_parameter("heat",fluid)
  models.cache.wolfhero.surface_get_material(0).set_shader_parameter("clock",current_t)
  models.cache.wolfrun.surface_get_material(0).set_shader_parameter("clock",current_t)
+ models.cache.wolfmid.surface_get_material(0).set_shader_parameter("clock",current_t)
  models.cache.wolffar.surface_get_material(0).set_shader_parameter("clock",current_t)
  var spray_light=Vector3(.186,.204,.307)*pow(shade,.65)*(1.-night*.62)+sun_color*shade*.541
  spray_light=spray_light.lerp(Vector3(.007,.025,.109),1.-dawn)

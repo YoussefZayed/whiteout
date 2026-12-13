@@ -168,11 +168,11 @@ func budget(grade:int):
  if simulated:return
  snow.visible_instance_count=[630,1580,3200,4530][grade]
  for j in range(1,wolves.size()):
-  wolves[j].mesh=m.cache.wolfrun if j<[2,4,6,8][grade] else m.cache.wolffar
+  wolves[j].mesh=m.cache.wolfrun if j<[1,2,3,5][grade] else m.cache.wolfmid if j<[4,6,8,10][grade] else m.cache.wolffar
  for group in herds:
   var row=group[0].multimesh
   row.visible_instance_count=ceili(row.instance_count*[.16,.37,.73,1.][grade])
- if world.get("hero"):world.hero.mesh=m.cache.wolfrun if grade==0 else m.cache.wolfhero
+ if world.get("hero"):world.hero.mesh=m.cache.wolfrun if grade<=1 else m.cache.wolfhero
 func weather_in_town(dt,t,body,shade,wind):
  track_phase=phase
  phase+=dt*minf(4.22,minf(body.v.length()*.231,2.78+body.v.length()*.031))
@@ -420,7 +420,7 @@ func tick(dt,s,t,speed,threat,shade,player,altitude,ridge,flight):
   wolf.set_instance_shader_parameter("glance",gaze)
   if j==0:
    wolf.set_instance_shader_parameter("spirit",salutation)
-   wolf.mesh=m.cache.wolfhero if m.level>=2 and close>.05 and ahead<4.6 else m.cache.wolfrun
+   wolf.mesh=m.cache.wolfhero if m.level>=2 and close>.05 and ahead<4.6 else m.cache.wolfrun if m.level>0 else m.cache.wolfmid
   var beat=int(floor((gait-.053)*4.))
   var planted=beat!=int(floor((gait-phase_delta*rhythm-.053)*4.))
   if planted and y<.18 and !world.pit(dist):

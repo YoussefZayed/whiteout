@@ -47,7 +47,7 @@ func prepare(game):
   draws+=1
  # A nearby raven in the starting view usually uses the distant mesh.
  # Include both vertex buffers even when a level opens on a quiet hill.
- for key in ["raven","wolfrun","wolffar","stagrun","paw"]:
+ for key in ["raven","wolfrun","wolfmid","wolffar","stagrun","paw"]:
   var copy=game.models.put(self,key,Vector3(.0,.0,-2.))
   copy.scale=Vector3.ONE*.032
   draws+=1

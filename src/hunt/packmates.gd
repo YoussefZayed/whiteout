@@ -79,9 +79,13 @@ func track(dt):
  for i in actors.size():
   var wolf=actors[i]
   var distance_sq=wolf.position.distance_squared_to(p)
-  var range_end=[9.,16.,26.,36.][g.models.level]
-  if distance_sq<range_end*range_end and wolf.mesh!=g.models.cache.wolfrun:wolf.mesh=g.models.cache.wolfrun
-  elif distance_sq>(range_end+5.)*(range_end+5.) and wolf.mesh!=g.models.cache.wolffar:wolf.mesh=g.models.cache.wolffar
+  # Same skeleton at all distances. Hysteresis avoids switching meshes
+  # repeatedly while an animal keeps pace just outside the near radius.
+  var bank0=g.models.cache
+  var near=[3.,6.,10.,16.][g.models.level]+(1.5 if wolf.mesh==bank0.wolfrun else .0)
+  var far=[16.,21.,30.,42.][g.models.level]+(3. if wolf.mesh!=bank0.wolffar else .0)
+  var skin=bank0.wolfrun if distance_sq<near*near else bank0.wolfmid if distance_sq<far*far else bank0.wolffar
+  if wolf.mesh!=skin:wolf.mesh=skin
   var lag=3.41
   var slot=0
   if i>0:

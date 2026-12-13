@@ -206,7 +206,7 @@ func update(dt,real,snap=false):
  runner.set_instance_shader_parameter("arc",r)
  var shade=(Vector3(.207,.287,.492)+beam*.556)*(1.-moon*.343)
  g.pack.weather_in_town(dt,t,body,shade,pace*k)
- for id in ["wolfrun","wolfhero","wolffar"]:
+ for id in ["wolfrun","wolfmid","wolffar"]:
   g.models.cache[id].surface_get_material(0).set_shader_parameter("clock",t)
  if world.banner:world.banner.set_shader_parameter("clock",t)
  if world.facades:world.facades.set_shader_parameter("clock",t)

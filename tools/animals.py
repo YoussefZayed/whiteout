@@ -270,6 +270,17 @@ class Sculpt:
                 self.sphere([s*.095,1.521,-.765],[.023,.021,.027],coal)
             self.sphere([0.,1.374,-.985],[.059,.043,.036],coal)
             return
+        if self.quality==3:
+            # The middle distance needs the nose and eyes, but not the
+            # fine hairs, teeth and reflective pinpoints of the close-up.
+            self.sphere([0.,1.012,-1.069],[.044,.033,.043],coal,detail=1)
+            self.sphere([0.,.943,-.945],[.061,.036,.117],coal,rx=.173,detail=1)
+            for side in [-1.,1.]:
+                self.sphere([side*.084,1.046,-.852],[.034,.015,.019],coal,
+                            rz=side*.365,ry=-side*.64,detail=1)
+                self.sphere([side*.085,1.045,-.866],[.021,.011,.013],[.87,.236,.03],
+                            2,rz=side*.36,detail=1)
+            return
         self.sphere([0.,.944,-.942],[.063,.039,.117],[.028,.009,.011],1,rx=.173)
         self.sphere([0.,.918,-.978],[.045,.01,.072],[.204,.065,.079],1,rx=.105)
         self.sphere([0.,1.013,-1.069],[.042,.03,.039],coal,1,detail=3)
@@ -311,7 +322,7 @@ def build(deer):
     base=base_mesh(deer)
     name='stag' if deer else 'wolf'
     types=[('far',670 if deer else 1320,0,0),('run',7200 if deer else 15300,2600 if deer else 13500,1)]
-    if not deer:types.append(('hero',47400,40700,2))
+    if not deer:types.extend([('hero',47400,40700,2),('mid',5100,0,3)])
     for kind,count,clumps,quality in types:
         Sculpt(deer,base,count,clumps,quality).save('art/'+name+kind+'.bin')
 

@@ -35,7 +35,7 @@ func _init():
   var img=Image.create_from_data(48,107,false,Image.FORMAT_RGBAF,FileAccess.get_file_as_bytes("res://art/"+kind+"_bones.bin"))
   palettes[kind]=ImageTexture.create_from_image(img)
  var wing=shader("raven")
- for key in ["raven","ravenfar","muzzle","paw","wolfhero","wolfrun","stagrun","stagfar","wolffar"]:
+ for key in ["raven","ravenfar","muzzle","paw","wolfhero","wolfrun","stagrun","stagfar","wolfmid","wolffar"]:
   var f=FileAccess.open("res://art/"+key+".bin",FileAccess.READ)
   var n=f.get_32()
   var count=f.get_32()
