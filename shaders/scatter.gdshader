@@ -31,7 +31,9 @@ void vertex(){
  chip.xy=mat2(vec2(cos(roll),sin(roll)),vec2(-sin(roll),cos(roll)))*chip.xy;
  vec3 drift=MODEL_MATRIX[1].xyz*(life*t)*(1.-.37*t);
  drift.y-=life*life*t*t*(plume?4.12:11.2);
- vec3 p=MODEL_MATRIX[3].xyz+drift+normalize(MODEL_MATRIX[0].xyz)*chip.x
+ vec3 center=MODEL_MATRIX[3].xyz+drift;
+ chip*=smoothstep(.34,large?1.98:.81,distance(center,CAMERA_POSITION_WORLD));
+ vec3 p=center+normalize(MODEL_MATRIX[0].xyz)*chip.x
                              +normalize(MODEL_MATRIX[1].xyz)*chip.y
                              +normalize(MODEL_MATRIX[2].xyz)*chip.z;
  POSITION=PROJECTION_MATRIX*(VIEW_MATRIX*vec4(p,1.));

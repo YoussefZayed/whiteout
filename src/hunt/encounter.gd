@@ -432,7 +432,7 @@ func aim():
  aim_point=origin.lerp(end,minf(1.,obstruction))
  if forward.y<-.001:
   var floor_dist=-origin.y/forward.y
-  if floor_dist>0. and floor_dist<origin.distance_to(aim_point) and world.map.ground_at(Vector2(origin.x+forward.x*floor_dist,origin.z+forward.z*floor_dist))>.0:
+  if floor_dist>0. and floor_dist<origin.distance_to(aim_point) and world.map.ground_at(Vector2(origin.x+forward.x*floor_dist,origin.z+forward.z*floor_dist))>=.0:
    aim_point=origin+forward*floor_dist
  if g.rear:return
  for it in targets:
@@ -499,6 +499,7 @@ func strike(v,amount,pos):
   v.skin.set_instance_shader_parameter("fracture",1.-float(v.hp)/v.max_hp)
   if v.hp<=0:
    v.skin.set_instance_shader_parameter("impulse",v.node.transform.affine_inverse()*pos)
+   v.skin.set_instance_shader_parameter("breakup",.002)
  if v.kind=="king" and (v.max_hp-v.hp)%8<amount:
   v.retreat=1.
   g.sound.play("cry",.49,.74)

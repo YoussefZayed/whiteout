@@ -26,6 +26,10 @@ void vertex(){
   vec3 launch=normalize(centre+vec3(.0,.24,.0)-impulse+axis*.73);
   vec3 offset=(launch*(3.2+6.1*k)+vec3(.0,2.7+k*3.7,.0))*t;
   offset.y-=t*t*14.8;
+  // A dash can cross the whole crystal in three frames. Keep the
+  // fragments at the sides of the shot, clear of the near plane.
+  float lens=distance((MODEL_MATRIX*vec4(centre+offset,1.)).xyz,CAMERA_POSITION_WORLD);
+  shrink*=smoothstep(1.03,2.94,lens);
   VERTEX=centre+offset+tumble(VERTEX-centre,axis,sin(a),cos(a))*shrink;
   NORMAL=tumble(NORMAL,axis,sin(a),cos(a));
  }
@@ -49,7 +53,8 @@ void fragment(){
  ALBEDO=mix(obsidian,vec3(.49,.67,.85),snow);
  vec3 glow=mix(vec3(.51,.01,.003),vec3(1.,.071,.008),ember);
  float core=(.11+.28*ember*ember+vein+rim*.62+.64*seam)*(beat+1.07*state.r);
- EMISSION=(glow*core+state.g*vec3(1.,.66,.327)+seam*state.b*vec3(1.,.64,.29))*(1.-snow*.86);
+ float hit=state.g*(.24+.48*seam+.33*grain+.29*crack);
+ EMISSION=(glow*core+hit*vec3(1.,.66,.327)+seam*state.b*vec3(1.,.64,.29))*(1.-snow*.86);
  ROUGHNESS=.144+.37*detail.g+.26*snow;
  SPECULAR=.68;
 }
