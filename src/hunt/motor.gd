@@ -68,6 +68,8 @@ var travel=.0
 var sprint=.0
 var speed_limit=32.4
 var boost=.0
+var breeze=.0
+var howling=false
 var events=[]
 var jumps=0
 var vaults=0
@@ -261,7 +263,9 @@ func drive(dt:float,move:Vector2,yaw:float,down:bool,duck:bool,flow:float,howl:b
  gaze=Vector2(sin(yaw),-cos(yaw))
  var stick=move.limit_length(1.)
  var wish=Vector2(-gaze.y,gaze.x)*stick.x-gaze*stick.y
- boost=flow*4.6+(5.6 if howl else .0)
+ howling=howl
+ breeze=maxf(.0,breeze-dt)
+ boost=flow*4.6+(5.6 if howl else .0)+3.24*smoothstep(.0,.97,breeze)
  sprint=(21.9+boost)*(1.-maxf(.0,stick.y)*.36-.099*absf(stick.x))
  var n=maxi(1,ceili(dt*144.))
  for i in n:
@@ -434,7 +438,7 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
   var normal=Vector2(collision.x,collision.y)
   var incoming=-v.dot(normal)
   var rise=h-y
-  if b.kind=="shard" and (dash>.0 or boost>5.):
+  if b.kind=="shard" and (dash>.0 or howling):
    b.enabled=false
    continue
   # Let a slightly early jump finish with a planted vault. A late jump

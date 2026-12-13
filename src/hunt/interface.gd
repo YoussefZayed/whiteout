@@ -74,6 +74,7 @@ func results():
  var detail="All rescued wolves stay with you on retry. Move out of red circles."
  if won:detail="Assist limits the run to one star." if g.assisted else "Two stars for a clean run. Finish under %d seconds for three."%H.PAR[i]
  u.text(detail,x,524,22,MUTE)
+ if won and !h.lines.is_empty():faint("ROOF GAPS    %d OF %d"%[h.cleared,h.lines.size()],x,571.,16,GOLD,1.,0)
  if won:
   if i<2:u.button("hunt"+str(i+1),"Next district",x,623.,696.,81,H.NAMES[i+1])
   else:u.button("levels","Choose level",x,623.,696.,81,"ALL DISTRICTS OPEN")
@@ -281,6 +282,17 @@ func mentor():
  if b.ground:
   var direction=b.v.normalized()
   var travel=clampf(b.v.length()*.89,5.,19.)
+  if b.y>2.:
+   for line in h.lines:
+    var d=direction.dot(line.axis)
+    if absf(d)<.55:continue
+    var point=line.a if d>.0 else line.b
+    var span=Vector2(point.x,point.z)-b.p
+    if span.dot(direction)<.0 or span.dot(direction)>travel or absf(point.y-b.y)>1.6:continue
+    if absf(direction.cross(span))<line.width*.61:
+     contact_in=span.dot(direction)/maxf(1.,b.v.length())
+     timing=.204
+     return "HOLD   SPACE    ROOF GAP"
   var along=1.
   while along<travel:
    var next=b.p+direction*along
@@ -355,6 +367,10 @@ func draw_map(center,size,live=true):
   var y=span.axis_z()*maxf(span.extent.y*scale,1.4)
   var points=PackedVector2Array([pt-x-y,pt+x-y,pt+x+y,pt-x+y])
   u.draw_colored_polygon(points,pair[1])
+ for line in h.lines:
+  var a=center+Vector2(line.a.x,line.a.z)*scale
+  var z=center+Vector2(line.b.x,line.b.z)*scale
+  u.draw_dashed_line(a,z,Color(GOLD,.31 if line.cleared else .99),1.89,3.6,true,true)
  for site in h.bells.sites:
   var p=center+Vector2(site.point.x,site.point.z)*scale
   u.draw_circle(p,5.2,Color(INK,.93))

@@ -29,6 +29,10 @@ var last_trick=""
 var earned=.0
 var total_travel=.0
 var visited_moves={}
+var lines=[]
+var cleared=0
+var last_step=Vector3.ZERO
+var can_cross=false
 var pivot_age=1.
 var pivot_dir=1.
 var pivot_side=1.
@@ -61,10 +65,14 @@ func begin(fresh):
   finest=0
   progress.clear()
   visited_moves.clear()
+  cleared=0
+  for line in lines:line.cleared=false
  else:
   g.elapsed+=3.
   total_travel+=body.travel
  body=Motor.new(map,spawn)
+ last_step=body.position()
+ can_cross=false
  eyes=Eyes.new(self)
  pivot_age=1.
  pivot_side=1.
@@ -167,6 +175,38 @@ func score_move(type,weight):
   "skim":
    if new_move(type):g.reward(45,2.)
    g.sound.brush(1.,.17)
+func crossing():
+ # Require a clean takeoff and a landing on the other deck. Falling below,
+ # passing underneath or taking a bell cannot collect the same reward.
+ if !body.ground:
+  if body.rope or body.scramble:can_cross=false
+  return
+ var end=body.position()
+ if can_cross and end.distance_squared_to(last_step)>7.:
+  for line in lines:
+   if line.cleared:continue
+   for reverse in 2:
+    var approach=line.a if reverse==0 else line.b
+    var landing=line.b if reverse==0 else line.a
+    if absf(last_step.y-approach.y)>1.28 or absf(end.y-landing.y)>1.31:continue
+    var axis=line.axis if !reverse else -line.axis
+    var a=Vector2(approach.x-last_step.x,approach.z-last_step.z)
+    var b=Vector2(end.x-landing.x,end.z-landing.z)
+    if axis.dot(a)<-.47 or axis.dot(b)<-.47 or axis.dot(a)>9.6 or axis.dot(b)>12.9:continue
+    if maxf(absf(axis.cross(a)),absf(axis.cross(b)))>line.width*.76:continue
+    line.cleared=true
+    cleared+=1
+    body.cooldown=.0
+    body.breeze=2.71
+    body.v=body.v.normalized()*maxf(29.1,body.v.length())
+    g.reward(440,18.)
+    g.relics.burst(end,"gold",15)
+    g.sound.play("bronze",.24,1.48)
+    g.toast("ROOF GAP    /    DASH READY",1.22)
+    break
+ last_step=end
+ can_cross=true
+
 func drive(real,move):
  g.real_dt=real
  g.assisted=g.assisted or g.assist
@@ -197,6 +237,7 @@ func drive(real,move):
  bells.before(dt)
  body.drive(dt,move,g.aim.x,g.jump_down,g.low,g.fluid,g.howl>.0)
  for event in body.events:score_move(event[0],event[1])
+ crossing()
  g.speed=body.v.length()
  if body.scramble:g.speed=maxf(absf(body.vy),body.climb_speed*.59)
  g.ground=body.ground

@@ -432,7 +432,14 @@ func aim():
   var focus=it.point
   var at=focus-origin
   var dist=at.length()
-  if dist>80. or dist<.031:continue
+  if dist>80.:continue
+  # From inside a seal a cast in any direction hits the crystal shell.
+  if it.kind=="seal" and dist<1.53:
+   g.target=it
+   aim_point=origin+forward*.91
+   snap=.0
+   return
+  if dist<.031:continue
   var front=forward.dot(at)
   if front<.001:continue
   var err=at.distance_to(forward*front)

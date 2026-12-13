@@ -28,6 +28,35 @@ func bells():
    if Tether.new(from,at).clear(map):approaches+=1
   expect(approaches>0,"bell %d has a clear line at 20 m"%item.id)
 
+func gap(line,forward):
+ var a=line.a if forward else line.b
+ var z=line.b if forward else line.a
+ var axis=line.axis if forward else -line.axis
+ for distance in [1.69,3.4,.73,2.72]:
+  var point=Vector2(a.x,a.z)-axis*distance
+  var y=world.map.surface(point,a.y+1.03)
+  if absf(y-a.y)>1.02:continue
+  for held in [false,true]:
+   var start=Vector3(point.x,y,point.y)
+   var runner=preload("res://src/hunt/motor.gd").new(world.map,start)
+   runner.v=axis*23.
+   runner.jump()
+   var ok=true
+   for tick in 51:
+    runner.drive(1./60.,Vector2.UP,atan2(axis.x,-axis.y),held,false,.0,false)
+    if runner.impacts>0:ok=false
+    if runner.ground:
+     var delta=runner.p-Vector2(z.x,z.z)
+     if ok and delta.dot(axis)>=-.104 and absf(runner.y-z.y)<1.39:
+      return true
+     break
+ return false
+
+func rooftops():
+ for line in world.lines:
+  for forward in [true,false]:
+   expect(gap(line,forward),"clear the gap from %s to %s"%[line.a if forward else line.b,line.b if forward else line.a])
+
 func turn():
  var initial=g.aim.x
  world.pivot_side=-1.
@@ -115,6 +144,7 @@ func run(game):
   world=g.hunt
   fight=world.fight
   bells()
+  rooftops()
   g.activate()
   turn()
   strikes()

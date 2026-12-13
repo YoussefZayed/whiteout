@@ -3,12 +3,18 @@ extends RefCounted
 ## Every visit uses the real motor, projectiles, line of sight and objectives.
 const ROUTES=[
  [[0,2],[-84,2],[0,2],[8,-27],[8,-86],[8,-27],[10,-18],[25,5],[70,8],[83,8],[57,8],[26,8],[21,-4],[0,-5]],
- [[-6,34],[-47,33],[-92,33],[-92,-8],[-90,-36],[-60,-54],[-51,-81],[-24,-79],[17,-89],[32,-87],[33,-73],[59,-73],[80,-73],[92,-56],[92,42],[80,42],[72,21],[64,4],[27,4],[9,4.8],[4,7],[0,3]],
- [[0,61],[-37,59],[-61,57],[-61,27],[-66,5],[-53,0],[-34,0],[-32,-12],[-35,-26],[-35,-43],[-49,-44],[-87,-44],[-87,-70],[-69,-88],[-42,-89],[-2,-59],[0,-101],[0,-54],[0,-32],[0,0],[30,0],[49,-28],[89,-28],[89,7],[108,7],[109,33],[89,38],[64,62],[36,61],[25,70],[0,70],[0,46],[0,0]]]
+ [[-6,34],[-47,33],[-92,33],[-92,-8],[-90,-36],[-60,-54],[-51,-81],[-24,-79],[17,-89],[32,-87],[33,-73],[59,-73],[80,-73],[92,-56],[92,42],[80,42],[69,42],[68,23],[64,4],[27,4],[9,4.8],[4,7],[0,3]],
+ [[0,61],[-37,59],[-61,57],[-61,27],[-66,5],[-53,0],[-34,0],[-32,-12],[-35,-26],[-35,-43],[-49,-44],[-87,-44],[-87,-70],[-69,-88],[-42,-89],[-15,-83],[-13,-67],[-2,-59],[0,-101],[0,-54],[0,-32],[0,0],[30,0],[49,-28],[89,-28],[89,7],[108,7],[109,33],[89,38],[64,62],[36,61],[24,65],[0,68],[0,46],[0,0]]]
 const BACK=[
  [[0,50],[6.8,43],[6.8,24],[6.8,12],[10,4],[26,8],[62,8],[83,8],[83,-30],[63,-48],[40,-52],[29,-53],[29,-85],[8,-86],[8,-25],[-3,-17],[0,2],[-84,2],[-2,1],[0,-5]],
- [[-6,34],[0,34],[0,18],[0,4],[12,4],[44,12],[67,4],[92,3],[92,42],[94,-61],[94,-74],[83,-73],[59,-73],[34,-73],[29,-87],[12,-87],[-25,-85],[-51,-81],[-65,-61],[-90,-40],[-92,1],[-92,33],[-38,33],[-36,39],[-16,39],[0,37],[0,3]],
- [[0,68],[25,71],[42,61],[64,62],[89,44],[110,32],[110,7],[89,7],[89,-28],[54,-28],[36,-16],[1,-35],[0,-101],[0,-49],[-30,-38],[-54,-44],[-87,-44],[-87,7],[-61,27],[-61,57],[-31,57],[-32,83],[-29,107],[0,107],[0,44],[0,0]]]
+ [[-6,34],[0,34],[0,18],[0,4],[12,4],[44,12],[67,4],[92,3],[92,42],[94,-61],[94,-74],[83,-73],[59,-73],[34,-73],[29,-87],[12,-87],[-25,-85],[-51,-81],[-65,-61],[-69,-44],[-86,-35],[-92,-25],[-93,0],[-92,33],[-38,33],[-36,39],[-16,39],[0,37],[0,3]],
+ [[0,64],[24,65],[42,61],[64,62],[89,44],[110,32],[110,7],[89,7],[89,-28],[54,-28],[36,-16],[1,-35],[0,-101],[0,-49],[-30,-38],[-54,-44],[-87,-44],[-87,7],[-61,27],[-61,57],[-31,57],[-32,83],[-29,107],[0,107],[0,44],[0,0]]]
+# Deliberately diverge from the ground route, then rejoin it at the
+# first rescue. These are only coordinates and ordinary movement inputs.
+const HIGH=[
+ [[-13,92],[-13,82],[-13.4,65],[-13.4,56],[-20,51],[-21,42],[-41,22],[-50,17],[-81,19],[-85,18],[-84,2]],
+ [[-30,105],[-30,86],[-30,65],[-33,46],[-35,42],[-29,16],[-28,10],[-43,17],[-47,33],[-92,33]],
+ [[-17,102],[-17,85],[-17,48],[-15,36],[-8,11],[-1,1],[0,57],[-37,59],[-61,57]]]
 var lane
 var g
 var h
@@ -33,6 +39,7 @@ func _init(game,route=0):
  h=game.hunt
  stage=h.stage
  lane=(ROUTES if route==0 else BACK)[stage]
+ if game.test.has("roofs"):lane=HIGH[stage]+ROUTES[stage].slice([2,3,3][stage])
  verbose=game.test.has("trace")
 func flat(p:Vector3)->Vector2:return Vector2(p.x,p.z)
 func select(now,travel):
@@ -57,7 +64,7 @@ func select(now,travel):
     if angle>1.12 or d>31.:continue
     value+=7.
    "seal":
-    if angle>1.1:continue
+    if angle>1.1 and d>4.6:continue
     value-=17.
   if value>best or h.map.ray(from,v.point,v.block)<.991:continue
   best=value
@@ -71,6 +78,10 @@ func next(dt):
  var offset=destination-b.p
  var final=index==lane.size()-1
  var tolerance=1.93 if !final else 1.1
+ if offset.length()<tolerance:
+  for seal in h.fight.shrines:
+   if !seal.visited and flat(seal.spot).distance_to(destination)<.5:
+    tolerance=.0
  if offset.length()<tolerance and !final:
   latest=g.elapsed
   index+=1
@@ -82,7 +93,7 @@ func next(dt):
  var travel=(offset-b.v*.053).normalized()
  if travel==Vector2.ZERO:travel=facing
  var move=travel
- if final and offset.length()<1.8:move=Vector2.ZERO
+ if (final or tolerance==.0) and offset.length()<1.8:move=Vector2.ZERO
  # Cut the fastest corners with a little anticipation.
  if index<lane.size()-1 and offset.length()<4.21:
   var next_point=lane[index+1]
@@ -104,7 +115,14 @@ func next(dt):
   while next<=look:
    var near=b.p+move*next
    var start=h.map.ground_at(near)
-   if start< -1. and h.map.surface(near,b.y+.5)<b.y-5. and next<=maxf(1.31,velocity*.124):
+   var gap=start< -1. and h.map.surface(near,b.y+.5)<b.y-5.
+   if g.test.has("roofs") and b.y>2.51:
+    for line in h.lines:
+     var near_edge=line.a if move.dot(line.axis)>.0 else line.b
+     var separation=flat(near_edge)-near
+     if absf(separation.dot(line.axis))<.79 and absf(separation.cross(line.axis))<line.width*.55 and absf(near_edge.y-b.y)<1.:
+      gap=true
+   if gap and next<=maxf(1.31,velocity*.124):
     jump_age=.0
     g.jump_buf=.15
     break
@@ -149,6 +167,14 @@ func next(dt):
   g.aim.y=-atan2(line.y,flat(line).length())
   h.bells.request=.13
   g.jump_buf=.0
+ # Counter the last flashes during the duel. Stay on the altar by
+ # redirecting each dodge back toward the central axis.
+ if stage==2 and final and b.p.length()<11. and b.cooldown<=.0:
+  for attack in h.fight.charges:
+   if attack.pounce>.101 or attack.lock.position.distance_to(b.position())>6.11:continue
+   g.dash_buf=.122
+   move=Vector2.LEFT if b.p.x>.0 else Vector2.RIGHT
+   break
  if g.spirit>=100. and g.elapsed>7. and !g.in_focus:g.power()
  g.clock+=dt
  var before=h.health
@@ -165,7 +191,7 @@ func next(dt):
 func summary():
  var b=h.body
  var grounded=100.*b.grounded_time/maxf(.00001,b.grounded_time+b.air_time)
- print("HUNT END stage=%d %s %s order=%s distance=%d m time=%.2f hits=%d/%d kills=%d hp=%d jumps=%d slides=%d steps=%d walls=%d stops=%d pulls=%d parries=%d ground=%.2f%% longest=%.2f"%( [stage,g.state,death,str(h.progress),g.s,g.elapsed,h.fight.hits,h.fight.shots,g.kills,h.health,b.jumps,b.slides,b.vaults,b.walls,b.impacts,b.pulls,h.fight.counters,grounded,b.longest_air]))
+ print("HUNT END stage=%d %s %s order=%s distance=%d m time=%.2f hits=%d/%d kills=%d hp=%d jumps=%d slides=%d steps=%d walls=%d stops=%d pulls=%d parries=%d gaps=%d ground=%.2f%% longest=%.2f"%( [stage,g.state,death,str(h.progress),g.s,g.elapsed,h.fight.hits,h.fight.shots,g.kills,h.health,b.jumps,b.slides,b.vaults,b.walls,b.impacts,b.pulls,h.fight.counters,h.cleared,grounded,b.longest_air]))
  if g.state!="won":
   print("  where ",b.position()," next=",index," point=",lane[index]," velo=",b.v)
   for obj in h.map.near(b.p):

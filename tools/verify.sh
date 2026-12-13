@@ -27,10 +27,12 @@ printf '%s\n' "$systems"
 grep -Eq '^PACK CHECKS [0-9]+ passed  0 failed' <<<"$systems"
 if grep -q 'ERROR' <<<"$systems"; then exit 1; fi
 for district in {0..2}; do
-  for order in main reverse; do
+  for order in main reverse roofs; do
     log=$("$engine" --headless -- huntcheck "$district" "$rate" "$order" 2>&1)
     printf '%s\n' "$log"
     grep -q "^HUNT END stage=$district won " <<<"$log"
+    if [[ "$order" == roofs ]]; then grep -Eq ' gaps=[1-9]' <<<"$log"; fi
+    if [[ "$district" == 1 && "$order" == main ]]; then grep -Eq ' pulls=[1-9]' <<<"$log"; fi
     if grep -q 'ERROR' <<<"$log"; then exit 1; fi
   done
 done
