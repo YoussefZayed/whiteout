@@ -300,7 +300,6 @@ func bake_valley():
  var v=PackedVector3Array()
  var n=PackedVector3Array()
  var col=PackedColorArray()
- var ids=PackedInt32Array()
  var w=edge*2+1
  for row in range(-edge,edge+1):
   for i in range(-edge,edge+1):
@@ -311,11 +310,9 @@ func bake_valley():
    v.append(Vector3(i,height,row))
    n.append(UP)
    col.append(field.paint(id))
-   if row>-edge and i>-edge:ids.append_array(PackedInt32Array([id-w-1,id-w,id,id-w-1,id,id-1]))
  for j in range(w,v.size()-w):
   if j%w!=0 and j%w!=w-1:n[j]=(v[j+w]-v[j-w]).cross(v[j+1]-v[j-1]).normalized()
- var terrain_mesh=m.put(world,m.mesh(v,n,null,ids,floor_mat,col))
- terrain_mesh.cast_shadow=0
+ pave(w,v,n,col,floor_mat)
  # Break the plateau into pillars sitting in a sea of cloud.
  for side in 4:
   var u=along(side*Q)
@@ -347,6 +344,34 @@ func bake_valley():
   for d in [-1.,1.]:
    var lip=pit.get_center()+axis.rotated(Q)*d*(depth*.5-.29)
    broken_ice(lip,axis,axis.rotated(Q)*-d,width)
+func pave(w:int,v:PackedVector3Array,n:PackedVector3Array,col:PackedColorArray,mat):
+ # Split the finished grid so the camera can cull streets behind it.
+ # Adjacent blocks copy the same border samples, including normals and
+ # baked light. All blocks are resident before the first movement.
+ var side=ceili((w-1)/5.)
+ var patterns={}
+ for z in range(0,w-1,side):
+  for x in range(0,w-1,side):
+   var width=mini(w-x,side+1)
+   var height=mini(w-z,side+1)
+   var shape=Vector2i(width,height)
+   if !patterns.has(shape):
+    var ids=PackedInt32Array()
+    for row in range(1,height):
+     for i in range(1,width):
+      var id=row*width+i
+      ids.append_array(PackedInt32Array([id-width-1,id-width,id,id-width-1,id,id-1]))
+    patterns[shape]=ids
+   var points=PackedVector3Array()
+   var normals=PackedVector3Array()
+   var colors=PackedColorArray()
+   for row in height:
+    var start=(z+row)*w+x
+    points.append_array(v.slice(start,start+width))
+    normals.append_array(n.slice(start,start+width))
+    colors.append_array(col.slice(start,start+width))
+   var patch=m.put(world,m.mesh(points,normals,null,patterns[shape],mat,colors))
+   patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func broken_ice(lip:Vector2,axis:Vector2,inward:Vector2,length:float):
  # Each flank has a continuous snow cornice. Broken shelves emerge just
  # below the rim and tilt independently above the dark water.

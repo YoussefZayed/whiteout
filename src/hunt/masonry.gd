@@ -164,8 +164,11 @@ func batch(key,t):
  var loc=t.origin
  var span=43. if key.begins_with("thicket") or key=="pebble" else 71.
  if key=="far":span=179.
- if key in ["crag2","crag3","serac2","serac3"] and loc.y< -10.:span=110.
- var tile=Vector2i(floori(loc.x/span),floori(loc.z/span))
+ if key in ["crag2","crag3","serac2","serac3"]:
+  span=110. if loc.y< -10. else 32.
+ # Never put a spike at the bottom of an ice channel in the same
+ # MultiMesh as a mountain. They have different bounds and shadow costs.
+ var tile=Vector3i(floori(loc.x/span),int(span),floori(loc.z/span))
  if !greens.has(tile):greens[tile]={}
  if !greens[tile].has(key):greens[tile][key]=[]
  greens[tile][key].append(t)
@@ -299,9 +302,13 @@ func finish():
    var distant=key=="far"
    var twig=key.begins_with("thicket")
    var ridge_line=key in ["crag2","crag3","serac2","serac3"] and set[key][0].origin.y< -10.
+   var channel=!ridge_line and key in ["serac2","serac3"]
    var group=m.batch(world,key,set[key],!distant and !ridge_line and !twig and key!="pebble")
    group.visibility_range_end=545. if distant else 278. if key.begins_with("pine") else 402.
-   if twig or key=="pebble":
+   if channel:
+    group.visibility_range_end=81.
+    group.visibility_range_end_margin=6.
+   elif twig or key=="pebble":
     group.visibility_range_end=77. if twig else 99.
     group.visibility_range_end_margin=7.
  greens.clear()
