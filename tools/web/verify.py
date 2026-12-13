@@ -60,9 +60,11 @@ def main():
     # the matching index before fetching any content-addressed chunks.
     index = SITE / "index.html"
     files.remove(index)
-    total = check(remote, index, 10 if args.rollout else 3)
+    attempts = 10 if args.rollout else 3
+    total = check(remote, index, attempts)
+    # The shell and large files can arrive at the edge at different times.
     with ThreadPoolExecutor(max_workers=5) as pool:
-        total += sum(pool.map(lambda path: check(remote, path), files))
+        total += sum(pool.map(lambda path: check(remote, path, attempts), files))
     print(f"{1 + len(files)} files, {total:,} bytes verified at {remote}")
 
 

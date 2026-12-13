@@ -24,7 +24,7 @@ Open [the local server](http://127.0.0.1:8080/). Run the following in a second t
 python3 tools/web/verify.py http://127.0.0.1:8080/
 ```
 
-For a browser-free check, run `node tools/web/check-loader.mjs` with Node 22 or newer after packaging. It runs the loader with a test engine, compares the reconstructed files byte for byte, compiles the WebAssembly module and exercises the retry screen with a truncated download.
+For a browser-free check, run `node tools/web/check-loader.mjs` with Node 22 or newer after packaging. It runs the loader with a test engine, compares the reconstructed files byte for byte, compiles the WebAssembly module and simulates delayed, interrupted and failed downloads. When a deployment reaches an edge in stages, the loader retries only the missing parts. A short or corrupt transfer gets one fresh attempt before the reload screen.
 
 The export uses a single-threaded template so it can run on ordinary static hosting without cross-origin isolation. The packager splits the large game and WebAssembly files into 16 MiB pieces, gzips each independently and names them by content hash. The loader restores the original byte streams and MIME types in the browser before Godot starts. Keep the .bin files as opaque binary data. Leave their Content-Encoding header unset. The build checks limits and prints transfer size.
 

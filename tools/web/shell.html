@@ -51,7 +51,9 @@
     const size = Object.values(files).flat().reduce((a, p) => a + p[1], 0);
     const received = new Map();
     const canvas = document.getElementById('canvas');
+    let stopped = false;
     function progress(name, bytes) {
+      if (stopped) return;
       received.set(name, bytes);
       const count = [...received.values()].reduce((a, b) => a+b, 0);
       const pct = Math.floor(100 * count / size);
@@ -59,11 +61,14 @@
       status.textContent = pct === 100 ? 'Waking the pack…' :
         'Loading ' + (count/1e6).toFixed(1) + ' of ' + (size/1e6).toFixed(1) + ' MB';
     }
-    async function download([name, length, decoded]) {
+    async function readPart([name, length, decoded], cache) {
       // Every chunk URL includes its SHA-256 prefix. Only the small manifest
       // and shell have to be revalidated after a release.
-      const res = await nativeFetch(name, {cache:'force-cache'});
-      if (!res.ok) throw new Error('Download failed (' + res.status + ')');
+      const res = await nativeFetch(name, {cache});
+      if (!res.ok) {
+        if (res.body) await res.body.cancel();
+        throw Object.assign(new Error('Download failed (' + res.status + ')'), {http: res.status});
+      }
       const reader = res.body.getReader();
       const parts = [];
       let n = 0;
@@ -79,6 +84,23 @@
       const result = new Uint8Array(await new Response(data).arrayBuffer());
       if (result.length !== decoded) throw new Error('Incomplete game data. Please reload.');
       return result;
+    }
+    async function download(part) {
+      // The new index can reach an edge before its large binary files.
+      // Keep completed parts and bypass cached misses on subsequent tries.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await readPart(part, attempt ? 'reload' : 'force-cache');
+        } catch (e) {
+          const temporary = [404, 408, 429].includes(e.http) || e.http >= 500;
+          const retries = temporary ? 5 : (e.http ? 0 : 1);
+          if (stopped || attempt >= retries) throw e;
+          progress(part[0], 0);
+          status.textContent = 'Reconnecting…';
+          await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
+          if (stopped) throw e;
+        }
+      }
     }
     try {
       if (location.protocol === 'file:') throw new Error('Serve this folder over HTTP to play.');
@@ -100,6 +122,7 @@
       document.getElementById('veil').remove();
       canvas.focus();
     } catch (e) {
+      stopped = true;
       status.textContent = e.message || String(e);
       document.getElementById('retry').hidden = false;
       console.error(e);
