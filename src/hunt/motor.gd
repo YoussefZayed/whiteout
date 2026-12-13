@@ -38,6 +38,9 @@ var sliding=false
 var crouched=false
 var slide_age=.0
 var slide_rest=.0
+var carve_angle=.0
+var carving=false
+var carves=0
 var was_low=false
 var compressed=.0
 var rebound=.0
@@ -337,7 +340,14 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
   grounded_for+=dt
   if duck and !was_low and slide_rest<=.0 and speed>8.6:
    start_slide(false)
+  if sliding and (crouch_forced or hard_stop>0. or dash>0. or dash_buffer>0.):carving=false
   if sliding and (!duck and !crouch_forced or slide_age>.89):
+   if !duck and jump_buffer<=.0 and release_ready() and wish.dot(v.normalized())>.76:
+    # A planted exit carries speed through a single, deliberate corner.
+    # An about-face, a dash or a skid against a wall never counts.
+    v=v.normalized()*clampf(speed+4.6,27.6,speed_limit+boost*.36)
+    carves+=1
+    action("carve",signf(carve_angle))
    sliding=false
   slide_age+=dt
  else:
@@ -374,13 +384,17 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
    # about-face still has real braking distance and clean acceleration.
    var angle=v.angle_to(wish) if pace>.01 else 0.
    var agility=11.1 if ground else 4.14
-   if sliding:agility=4.06
+   if sliding:agility=5.08
    if kick_left>.0:agility*=.12
    if pace>3. and absf(angle)<2.01:
     var wanted=pace-minf(pace,dt*16.*smoothstep(.32,1.87,absf(angle)))
     var turn=clampf(angle,-agility*dt,agility*dt)
+    if sliding and carving:
+     carve_angle+=turn
+     if absf(carve_angle)>2.29:carving=false
     v=v.rotated(turn).normalized()*move_toward(wanted,cap,dt*(6.82 if pace>cap else 55.8 if ground else 21.4))
    else:
+    if sliding:carving=false
     v=v.move_toward(wish*cap,dt*(103. if ground and pace>4. else 68. if ground else 28.))
   else:v=v.move_toward(Vector2.ZERO,dt*(69. if ground and !sliding else 12.))
  jump_buffer=maxf(0.,jump_buffer-dt)
@@ -554,8 +568,13 @@ func step(dt:float,wish:Vector2,down:bool,duck:bool):
   air_time+=dt
   longest_air=maxf(air,longest_air)
 
+func release_ready()->bool:
+ return sliding and carving and absf(carve_angle)>=1.04 and slide_age<.756 and v.length()>15. and ground
+
 func start_slide(cushion:bool):
  sliding=true
+ carve_angle=.0
+ carving=true
  slides+=1
  slide_age=.0
  slide_rest=SLIDE_CD

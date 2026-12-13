@@ -142,6 +142,7 @@ func turn(dt,move):
  g.aim.x+=change
  hand_turn=sin(now*PI)*pivot_dir
  if body.ground and move.y<-.42 and !body.dash:
+  body.carving=false
   var pace=body.v.length()
   var retained=exp(-(1. if body.sliding else 2.21)*minf(dt,.162)*absf(hand_turn))
   body.v=body.v.rotated(change)*retained
@@ -169,6 +170,13 @@ func score_move(type,weight):
    g.add_flow(5.)
    g.toast({"bound":"BOUND","vault":"PAW VAULT","kick":"KICK OFF","wall":"WALL RUN","thread":"LOW PASS","rebound":"REBOUND","roll":"SOFT LANDING","climb":"CLAW UP"}[type],.72)
   "slide":g.sound.play("rush",.4,.91)
+  "carve":
+   if new_move(type):g.reward(125,4.)
+   g.add_flow(4.)
+   var spray=body.flat().normalized().cross(Vector3.UP)*(-weight*4.)
+   g.pack.mist_burst(body.position(),10,.83,spray)
+   g.sound.brush(weight,.42)
+   g.toast("CARVE",.83)
   "block":
    g.shake=.27
    g.flow*=.6

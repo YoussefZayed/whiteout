@@ -22,6 +22,7 @@ In **Lantern Pass** try a three-move opening. Hold **W**, tap **Space** at the t
 | Hold Space beside a wall | Run along the wall. Release to kick off. Shift drops you. |
 | Space on landing | Rebound with extra speed. You can press just before touching down. |
 | Shift | Slide. Jump out of a slide to bound forward. Press in the air to dive, then hold to roll on landing. |
+| Shift + turn | Hold W, slide around a corner and release Shift as you face the exit. A clean carve carries speed into the next street. |
 | Tab | Hold for a map. In the pause menu you can study the same map with time stopped. |
 
 Ravens paint a red circle under you. Run out of it, dash through the impact or shoot the raven before it strikes. Every rescue restores a heart and sets a checkpoint. Every third raven gives another heart. **Glass Harbor** cuts channels through the ice. Hop them, run along a wall, take the bridges or pull toward a bell. In **The Sky Keep**, dash inside the circle just as a strike lands to return it. Break the crown of the final guardian above the central gate.

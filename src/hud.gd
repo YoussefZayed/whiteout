@@ -186,7 +186,7 @@ func panel():
     ["WASD   /   MOUSE","Run, strafe and look freely. Find every red beacon in any order."],
     ["LMB","Break red ice and interrupt ravens. Reach the freed wolves."],
     ["SPACE","Tap to jump or vault. Hold to climb or run along a wall."],
-    ["SHIFT   /   CTRL","Slide. Land low to roll. Shoot as you slide for double damage."],
+    ["SHIFT   /   CTRL","Slide for double damage. Release after a turn to gain speed."],
     ["RMB","Dash to smash ice. In the Keep, dash on impact to deflect a strike."],
     ["E","Aim at blue bells to pull across gaps in districts II and III."],
     ["F   /   Q","Hold F to focus. Spend a full spirit meter with Q to howl."],

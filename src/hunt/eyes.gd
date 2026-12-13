@@ -80,6 +80,9 @@ func event(type,weight):
   "wall":jolt_rate+=.43
   "pull":jolt_rate+=.247
   "slide","roll":plant=.82
+  "carve":
+   jolt_rate+=.286
+   plant=.42
 func cast():
  strike=1.
  hand=-hand
@@ -110,6 +113,7 @@ func update(dt,real,snap=false):
  var vertical=(.041*sin(stride-.58)+.012*sin(stride*2.))*head_motion
  var want=(.051*lean+.14*rotation_lag.x)*swing+.298*body.wall_side+.072*slide*(.6+.4*lean)
  want+=.095*world.hand_turn
+ if body.carving and body.sliding:want+=.097*clampf(body.carve_angle,-1.,1.)
  tilt=lerpf(tilt,want,b*.72)
  g.lean=tilt
  g.wall_roll=lerpf(g.wall_roll,body.wall_side,b*.68)

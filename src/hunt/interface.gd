@@ -268,6 +268,7 @@ func vitals():
 func mentor():
  contact_in=-1.
  if b.rope or b.scramble:return ""
+ if b.release_ready():return "RELEASE SLIDE    /    CARVE"
  # Predict contact along velocity and leave the rest of the view clear.
  if b.wall!=null:return "RELEASE    KICK OFF"
  if g.target!=null and g.target.kind in ["raven","king"]:return "LMB    CAST" if !g.firing else ""
