@@ -4,17 +4,13 @@ extends RefCounted
 var level
 var g
 var leader
-var prints=[]
 var last_position
-var next_mark=.0
 var traveled=.0
-var last_dist=.0
 var lead=.0
 var wake=[]
 var pads
 var free=false
 var last_sample=.0
-var first_beat=true
 var entered=false
 var actors=[]
 var sprinting=[.0,.0]
@@ -69,9 +65,8 @@ func track(dt):
  var covered=p.distance_to(last_position)
  traveled+=minf(2.,covered)
  last_position=p
- var mark=[traveled,p,body.facing,body.ground,body.air,body.compressed]
  if wake.is_empty() or traveled-last_sample>.48:
-  wake.append(mark)
+  wake.append([traveled,p,body.facing,body.ground,body.air,body.compressed])
   last_sample=traveled
  while wake.size()>89:wake.pop_front()
  if !free and g.state=="run":
@@ -102,7 +97,6 @@ func track(dt):
   var flight=.0
   var amount=.0
   var heading=Vector2.UP
-  var player_distance=desired.distance_to(p)
   if i==0 and !free:
    var on_path=maxf(0.,level.start.z-p.z)
    var at=level.start
@@ -172,8 +166,12 @@ func track(dt):
     if wanted>.0:ahead[slot]=point
     sprinting[slot]=move_toward(sprinting[slot],wanted,dt*2.4)
     var next_goal=desired.lerp(ahead[slot],sprinting[slot])
-    if level.map.surface(Vector2(next_goal.x,next_goal.z),next_goal.y+.91)>next_goal.y-.49:
-     desired=next_goal
+    if sprinting[slot]>.001:
+     var floor_y=level.map.surface(Vector2(next_goal.x,next_goal.z),next_goal.y+.91)
+     var clear=absf(floor_y-next_goal.y)<.51
+     if clear and level.map.ray(desired+Vector3.UP*.48,next_goal+Vector3.UP*.48)>=1.:
+      desired=next_goal
+      desired.y=floor_y
    if desired.distance_to(p)<1.86:desired-=Vector3(heading.x,.0,heading.y)*2.49
    rest=desired.distance_to(wolf.position)<.32 and body.v.length()<.87
   var before=wolf.position
@@ -183,9 +181,12 @@ func track(dt):
   var pace=minf(37.,vel.length())
   if pace>2. and Vector2(vel.x,vel.z).length()>.37:heading=Vector2(vel.x,vel.z).normalized()
   var yaw=atan2(-heading.x,-heading.y)
+  var bank=clampf(angle_difference(wolf.rotation.y,yaw)*.34,-.19,.19)*smoothstep(2.,16.,pace)
+  wolf.rotation.z=lerpf(wolf.rotation.z,bank,1.-exp(-dt*8.7))
   wolf.rotation.y=lerp_angle(wolf.rotation.y,yaw,1.-exp(-dt*13.))
   wolf.rotation.x=lerpf(wolf.rotation.x,clampf(vel.y*.018,-.24,.27),1.-exp(-dt*11.))
-  var next_phase=wolf.get_meta("phase")+dt*minf(4.1,pace*.21)
+  var previous_phase=wolf.get_meta("phase")
+  var next_phase=previous_phase+dt*minf(4.1,pace*.21)
   wolf.set_meta("phase",next_phase)
   var k=1.16 if i==0 else 1.09
   wolf.scale=Vector3(k,k*(1.-amount*.62),k)
@@ -196,8 +197,13 @@ func track(dt):
   wolf.set_instance_shader_parameter("fly",float(!land))
   wolf.set_instance_shader_parameter("arc",clampf(flight/.55,.0,1.))
   wolf.set_instance_shader_parameter("spirit",.264+.11*cos(t*2.))
-  if land and pace>9. and int(next_phase*2.)!=int((next_phase-dt*minf(4.1,pace*.21))*2.):
-   g.pack.mist_burst(wolf.position+wolf.basis.z*.63,4,.65)
+  if land and pace>9. and int(next_phase*2.)!=int(previous_phase*2.):
+   var foot=wolf.position+wolf.basis.z*.34+wolf.basis.x*(.146 if int(next_phase*2.)%2 else -.146)
+   var surface=level.map.surface(Vector2(foot.x,foot.z),foot.y+.43)
+   if absf(foot.y-surface)<.43:
+    foot.y=surface+.054
+    g.pack.prints.append([t,Transform3D(Basis(Vector3.UP,wolf.rotation.y),foot)])
+    g.pack.mist_burst(foot,4 if g.models.level>=2 else 2,.65)
   shadow(i,wolf,land and wolf.visible)
 func shadow(index,wolf,visible):
  pads.multimesh.set_instance_transform(index,Transform3D(Basis(Vector3.UP,wolf.rotation.y),wolf.position+Vector3.UP*.078))

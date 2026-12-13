@@ -31,6 +31,7 @@ var cycle=0.
 var tracks
 var prints=[]
 var track_phase=0.
+var slide_dust=.0
 var weather=[]
 var emits=0
 var sprites=0
@@ -188,7 +189,16 @@ func weather_in_town(dt,t,body,shade,wind):
   var position=p+Vector3.UP*.067+direction.cross(Vector3.UP)*side*.19
   prints.append([t,Transform3D(Basis(Vector3.UP,atan2(-direction.x,-direction.z)),position)])
   mist_burst(p-direction*.59,3,.44,-direction*1.41)
- if body.sliding:mist_burst(p-direction,1,.67,-direction*2.)
+ if body.sliding:
+  # Keep a high refresh display from producing more powder than a
+  # 60 Hz one. A skid should spray the outside of the turn.
+  slide_dust+=dt*42.
+  if slide_dust>=1.:
+   var drift=clampf(body.carve_angle,-1.,1.)
+   var side=direction.cross(Vector3.UP)*-drift
+   mist_burst(p-direction+side*.53,int(slide_dust),.67,-direction*2.+side*3.)
+   slide_dust-=floorf(slide_dust)
+ else:slide_dust=.0
  update_tracks(t,shade)
  dust(dt)
 func broad():
@@ -212,6 +222,7 @@ func puff(mm,i,p,size,alpha,angle):
  mm.set_instance_transform(i,Transform3D(Basis(),p))
  mm.set_instance_custom_data(i,Color(angle,size,alpha))
 func reset():
+ slide_dust=.0
  powder.clear()
  prints.clear()
  passing.fill(.0)
